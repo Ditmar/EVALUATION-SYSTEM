@@ -8,14 +8,16 @@ export async function DELETE(request: NextRequest, { params }: { params: { subje
 
   const subject = await prisma.subject.findFirst({
     where: { id: params.subjectId, createdById: auth.session.userId },
-    include: { _count: { select: { exams: true } } },
+    include: { _count: { select: { exams: true, laboratories: true } } },
   });
   if (!subject) {
     return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
   }
-  if (subject._count.exams > 0) {
+  if (subject._count.exams > 0 || subject._count.laboratories > 0) {
     return NextResponse.json(
-      { error: `No se puede eliminar: tiene ${subject._count.exams} examen(es) asociado(s).` },
+      {
+        error: `No se puede eliminar: tiene ${subject._count.exams} examen(es) y ${subject._count.laboratories} laboratorio(s) asociados (en alguna gestión).`,
+      },
       { status: 409 }
     );
   }

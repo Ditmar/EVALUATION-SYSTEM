@@ -4,6 +4,7 @@ import { requireStudentSession } from "@/lib/auth/require-student";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { pickIdeConfig } from "@/lib/code-runner/ide-config";
 import { RunRequestSchema, runIdeQuestion } from "@/lib/code-runner/run-service";
+import { closedLaboratoryTermResponse } from "@/lib/terms-server";
 
 /**
  * Runs a student's `ide` answer on Piston. The question config comes from the
@@ -28,6 +29,8 @@ export async function POST(request: NextRequest, { params }: { params: { labId: 
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ error: "Este laboratorio ya fue enviado." }, { status: 409 });
   }
+  const closedTerm = await closedLaboratoryTermResponse(params.labId);
+  if (closedTerm) return closedTerm;
 
   const parsed = parseLaboratory(submission.markdownSnapshot);
   if (!parsed.ok) {

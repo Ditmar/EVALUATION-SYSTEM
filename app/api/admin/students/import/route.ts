@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { RosterImportSchema } from "@/lib/validation/roster-import-schema";
 import { planRosterRow } from "@/lib/roster-import-plan";
+import { requireOwnedTerm } from "@/lib/terms-server";
 
 interface RowResult {
   ci: string;
@@ -23,7 +24,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { entries } = parsed.data;
+  const { entries, termId } = parsed.data;
+
+  // Las inscripciones son por gestión: se matricula en la gestión elegida en el panel.
+  const owned = await requireOwnedTerm(auth.session.userId, termId, { requireOpen: true });
+  if ("response" in owned) return owned.response;
 
   // Resolve/create every referenced materia up front, scoped to this teacher.
   const materiaNames = [...new Set(entries.map((e) => e.materia))];
@@ -55,8 +60,8 @@ export async function POST(request: NextRequest) {
 
       const subjectId = subjectIdByName.get(entry.materia)!;
       await prisma.enrollment.upsert({
-        where: { studentId_subjectId: { studentId: student.id, subjectId } },
-        create: { studentId: student.id, subjectId },
+        where: { studentId_subjectId_termId: { studentId: student.id, subjectId, termId: owned.term.id } },
+        create: { studentId: student.id, subjectId, termId: owned.term.id },
         update: {},
       });
 

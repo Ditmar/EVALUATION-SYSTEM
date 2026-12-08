@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArticleIcon, AssistantIcon, ExamIcon, LabIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
+import { ArticleIcon, AssistantIcon, CalendarIcon, ExamIcon, LabIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
 import { LogoutButton } from "@/components/admin/LogoutButton";
+import { useTerms } from "@/components/admin/TermProvider";
 
 type Role = "TEACHER" | "ASSISTANT";
 
 const TEACHER_NAV_ITEMS = [
   { href: "/admin", label: "Exámenes", icon: ExamIcon, match: (p: string) => p === "/admin" || p.startsWith("/admin/exams") },
   { href: "/admin/laboratories", label: "Laboratorios", icon: LabIcon, match: (p: string) => p.startsWith("/admin/laboratories") },
+  { href: "/admin/terms", label: "Gestiones", icon: CalendarIcon, match: (p: string) => p.startsWith("/admin/terms") },
   { href: "/admin/articles", label: "Artículos", icon: ArticleIcon, match: (p: string) => p.startsWith("/admin/articles") },
   { href: "/admin/subjects", label: "Materias", icon: SubjectIcon, match: (p: string) => p.startsWith("/admin/subjects") },
   { href: "/admin/students", label: "Estudiantes", icon: StudentsIcon, match: (p: string) => p.startsWith("/admin/students") },
@@ -24,6 +26,46 @@ const TEACHER_NAV_ITEMS = [
 const ASSISTANT_NAV_ITEMS = [
   { href: "/admin/laboratories", label: "Laboratorios", icon: LabIcon, match: (p: string) => p.startsWith("/admin/laboratories") },
 ];
+
+function TermSwitcher({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
+  const { terms, selectedTerm, selectTerm } = useTerms();
+
+  if (terms === null) return null;
+
+  return (
+    <div className="border-b border-white/10 px-4 py-3">
+      <label htmlFor="admin-term" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
+        Gestión
+      </label>
+      {terms.length === 0 ? (
+        role === "TEACHER" ? (
+          <Link href="/admin/terms" onClick={onNavigate} className="text-sm text-brand-300 hover:underline">
+            Abrir la primera gestión →
+          </Link>
+        ) : (
+          <p className="text-sm text-slate-400">Sin gestiones</p>
+        )
+      ) : (
+        <select
+          id="admin-term"
+          value={selectedTerm?.id ?? ""}
+          onChange={(e) => selectTerm(e.target.value)}
+          className="w-full rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white focus:border-brand-400 focus:outline-none"
+        >
+          {terms.map((t) => (
+            <option key={t.id} value={t.id} className="text-slate-900">
+              {t.label}
+              {t.status === "CLOSED" ? " (cerrada)" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+      {selectedTerm?.status === "CLOSED" && (
+        <p className="mt-1.5 text-xs text-amber-400">Gestión cerrada: solo consulta y calificación.</p>
+      )}
+    </div>
+  );
+}
 
 export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -49,6 +91,8 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <span className="truncate text-sm font-semibold text-white">Sistema de Evaluación</span>
       </div>
+
+      <TermSwitcher role={role} onNavigate={onNavigate} />
 
       <nav className="scrollbar-thin flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {navItems.map((item) => {

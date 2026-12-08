@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { TextArea } from "@/components/ui/TextArea";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { useTerms } from "@/components/admin/TermProvider";
+import { TermNotice, useCanCreateInTerm } from "@/components/admin/TermNotice";
 
 const EXAMPLE_JSON = `[
   { "ci": "1234566", "nombres": "Davinia Irlanda", "apellidos": "Castro Loredo", "correo": "davinia.castro@example.com", "materia": "Programación II" },
@@ -20,6 +22,8 @@ interface RowResult {
 }
 
 export function StudentImportForm() {
+  const { selectedTerm, reload: reloadTerms } = useTerms();
+  const canCreate = useCanCreateInTerm();
   const [raw, setRaw] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [preview, setPreview] = useState<RosterEntryInput[] | null>(null);
@@ -61,14 +65,14 @@ export function StudentImportForm() {
   }
 
   async function handleSave() {
-    if (!preview) return;
+    if (!preview || !selectedTerm) return;
     setSaving(true);
     setErrors([]);
     try {
       const res = await fetch("/api/admin/students/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries: preview }),
+        body: JSON.stringify({ entries: preview, termId: selectedTerm.id }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -78,12 +82,15 @@ export function StudentImportForm() {
       setResults(data.results ?? []);
       setPreview(null);
       setRaw("");
+      reloadTerms();
     } finally {
       setSaving(false);
     }
   }
 
   return (
+    <div>
+    <TermNotice creating />
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <div className="mb-3 flex items-center justify-between">
@@ -119,7 +126,7 @@ export function StudentImportForm() {
           <Button variant="secondary" onClick={handleValidate} type="button">
             Validar y previsualizar
           </Button>
-          <Button onClick={handleSave} disabled={!preview || saving} type="button">
+          <Button onClick={handleSave} disabled={!preview || saving || !canCreate} type="button">
             {saving ? "Importando..." : "Importar estudiantes"}
           </Button>
         </div>
@@ -188,6 +195,7 @@ export function StudentImportForm() {
           <Card className="text-sm text-slate-500">La vista previa aparecerá aquí después de validar el JSON.</Card>
         )}
       </div>
+    </div>
     </div>
   );
 }

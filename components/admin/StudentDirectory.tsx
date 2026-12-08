@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/ToastProvider";
+import { termQuery, useTerms } from "@/components/admin/TermProvider";
+import { TermNotice } from "@/components/admin/TermNotice";
 
 interface EnrollmentRow {
   id: string;
@@ -42,6 +44,7 @@ function normalize(text: string): string {
 
 export function StudentDirectory() {
   const { showToast } = useToast();
+  const { terms, selectedTerm } = useTerms();
   const [students, setStudents] = useState<StudentEntry[] | null>(null);
   const [subjectFilter, setSubjectFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -50,14 +53,18 @@ export function StudentDirectory() {
   const [result, setResult] = useState<{ student: StudentEntry; password: string } | null>(null);
 
   async function load() {
-    const res = await fetch("/api/admin/students");
+    const res = await fetch(`/api/admin/students${termQuery(selectedTerm)}`);
     const data = await res.json().catch(() => ({}));
     setStudents(groupByStudent(data.students ?? []));
   }
 
   useEffect(() => {
+    if (terms === null) return;
+    setStudents(null);
+    setSubjectFilter("");
     load();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terms, selectedTerm]);
 
   const subjects = useMemo(
     () => [...new Set((students ?? []).flatMap((s) => s.subjects))].sort((a, b) => a.localeCompare(b)),
@@ -103,6 +110,7 @@ export function StudentDirectory() {
 
   return (
     <Card>
+      <TermNotice />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <Input
           type="search"
@@ -126,7 +134,11 @@ export function StudentDirectory() {
           <Spinner /> Cargando...
         </div>
       ) : students.length === 0 ? (
-        <p className="text-sm text-slate-500">Todavía no hay estudiantes. Impórtalos desde la pestaña “Importar JSON”.</p>
+        <p className="text-sm text-slate-500">
+          {selectedTerm
+            ? `Todavía no hay estudiantes inscritos en la gestión ${selectedTerm.label}. Impórtalos desde la pestaña “Importar JSON”.`
+            : "Todavía no hay estudiantes."}
+        </p>
       ) : (
         <>
           <p className="mb-2 text-xs text-slate-500">

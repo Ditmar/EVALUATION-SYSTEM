@@ -13,6 +13,8 @@ import {
   type ScreenCaptureSettingsValue,
 } from "@/components/admin/ScreenCaptureSettingsFields";
 import { ExamPreview } from "@/components/admin/ExamPreview";
+import { useTerms } from "@/components/admin/TermProvider";
+import { TermNotice, useCanCreateInTerm } from "@/components/admin/TermNotice";
 
 interface Subject {
   id: string;
@@ -90,6 +92,8 @@ const EXAMPLE_JSON = `{
 
 export function ExamImportForm() {
   const router = useRouter();
+  const { selectedTerm } = useTerms();
+  const canCreate = useCanCreateInTerm();
   const [raw, setRaw] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [preview, setPreview] = useState<ExamImportInput | null>(null);
@@ -177,6 +181,7 @@ export function ExamImportForm() {
           settings: { ...preview.settings, ...screenCapture },
           subjectId,
           accessMode,
+          termId: selectedTerm?.id,
         }),
       });
 
@@ -195,6 +200,7 @@ export function ExamImportForm() {
 
   return (
     <div className="space-y-6">
+      <TermNotice creating />
       <Card>
         <h2 className="mb-3 font-medium text-slate-900">Materia y modo de acceso</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -273,7 +279,7 @@ export function ExamImportForm() {
           <Button variant="secondary" onClick={handleValidate} type="button">
             Validar y previsualizar
           </Button>
-          <Button onClick={handleSave} disabled={!preview || !subjectId || saving} type="button">
+          <Button onClick={handleSave} disabled={!preview || !subjectId || saving || !canCreate} type="button">
             {saving ? "Guardando..." : "Guardar examen"}
           </Button>
         </div>

@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
 export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
-  const exam = await prisma.exam.findUnique({ where: { publicToken: params.token } });
+  // Un examen de una gestión cerrada deja de estar disponible aunque siga publicado.
+  const exam = await prisma.exam.findUnique({
+    where: { publicToken: params.token },
+    include: { term: { select: { status: true } } },
+  });
 
-  if (!exam || !exam.isPublished) {
+  if (!exam || !exam.isPublished || exam.term.status !== "OPEN") {
     return NextResponse.json({ error: "Examen no encontrado o no disponible." }, { status: 404 });
   }
 

@@ -73,6 +73,14 @@ enum LaboratorySubmissionStatus {
   GRADED
 }
 
+// Una gestión abierta acepta inscripciones, exámenes y laboratorios nuevos y
+// sus estudiantes pueden rendir/entregar. Al cerrarla, los estudiantes dejan
+// de ver su contenido; el docente lo sigue viendo y calificando.
+enum AcademicTermStatus {
+  OPEN
+  CLOSED
+}
+
 enum ArticleStatus {
   DRAFT
   PUBLISHED
@@ -105,6 +113,7 @@ model User {
   createdUsers User[]  @relation("UserCreatedBy")
 
   exams           Exam[]
+  academicTerms   AcademicTerm[]
   gradedAnswers   Answer[]                 @relation("GradedBy")
   subjects        Subject[]
   laboratories    Laboratory[]
@@ -133,6 +142,31 @@ model SubjectAssistantAccess {
   @@unique([subjectId, assistantId])
   @@index([assistantId])
   @@map("subject_assistant_access")
+}
+
+// Gestión académica (semestre) de un docente: "1/2026", "2/2026", "Verano
+// 2026"... Las materias (`Subject`) son el catálogo que se repite cada
+// gestión; lo que cambia por gestión son las inscripciones, los exámenes y
+// los laboratorios, que cuelgan de aquí. Ver lib/terms.ts.
+model AcademicTerm {
+  id          String             @id @default(cuid())
+  year        Int
+  // 1 = primer semestre, 2 = segundo, 3 = verano, 4 = invierno.
+  period      Int
+  status      AcademicTermStatus @default(OPEN)
+  closedAt    DateTime?
+  createdById String
+  createdBy   User               @relation(fields: [createdById], references: [id])
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  enrollments  Enrollment[]
+  exams        Exam[]
+  laboratories Laboratory[]
+
+  @@unique([createdById, year, period])
+  @@index([createdById])
+  @@map("academic_terms")
 }
 
 model Subject {
@@ -176,16 +210,21 @@ model Student {
 }
 
 model Enrollment {
-  id        String  @id @default(cuid())
+  id        String       @id @default(cuid())
   studentId String
-  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subjectId String
-  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject   Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  // Un mismo estudiante puede inscribirse en la misma materia en otra gestión
+  // (p. ej. si la repite): la inscripción es por (estudiante, materia, gestión).
+  termId    String
+  term      AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
 
-  @@unique([studentId, subjectId])
+  @@unique([studentId, subjectId, termId])
   @@index([subjectId])
+  @@index([termId])
   @@map("enrollments")
 }
 
@@ -245,6 +284,14 @@ model Exam {
   subjectRef Subject?       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   accessMode ExamAccessMode @default(OPEN)
 
+  termId String
+  term   AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+
+  // Examen del que se copió al reutilizarlo en otra gestión (solo informativo).
+  clonedFromId String?
+  clonedFrom   Exam?   @relation("ExamClones", fields: [clonedFromId], references: [id], onDelete: SetNull)
+  clones       Exam[]  @relation("ExamClones")
+
   createdById String
   createdBy   User   @relation(fields: [createdById], references: [id])
 
@@ -256,6 +303,7 @@ model Exam {
 
   @@index([createdById])
   @@index([subjectId])
+  @@index([termId])
   @@map("exams")
 }
 
@@ -423,7 +471,8 @@ model Laboratory {
   id String @id @default(cuid())
 
   // The `id` from the Markdown frontmatter, not a routing slug (labs are
-  // still routed by cuid, like exams) — unique per teacher, not globally.
+  // still routed by cuid, like exams) — unique per teacher and gestión, so
+  // the same lab can be reused in a later gestión keeping its id.
   slug            String
   title           String
   markdownSource  String           @db.Text
@@ -435,6 +484,14 @@ model Laboratory {
   subjectId String
   subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
 
+  termId String
+  term   AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+
+  // Laboratorio del que se copió al reutilizarlo en otra gestión (solo informativo).
+  clonedFromId String?
+  clonedFrom   Laboratory?  @relation("LaboratoryClones", fields: [clonedFromId], references: [id], onDelete: SetNull)
+  clones       Laboratory[] @relation("LaboratoryClones")
+
   createdById String
   createdBy   User   @relation(fields: [createdById], references: [id])
 
@@ -444,9 +501,10 @@ model Laboratory {
   submissions  LaboratorySubmission[]
   repositories LaboratoryRepository[]
 
-  @@unique([createdById, slug])
+  @@unique([createdById, termId, slug])
   @@index([createdById])
   @@index([subjectId])
+  @@index([termId])
   @@map("laboratories")
 }
 

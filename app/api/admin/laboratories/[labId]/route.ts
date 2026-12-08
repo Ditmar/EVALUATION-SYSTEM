@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminSession, requireLaboratoryAccess } from "@/lib/auth/require-admin";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { resolveLaboratoryRepositorySnapshots, syncLaboratoryRepositories } from "@/lib/laboratory/repository-sync";
+import { termLabel } from "@/lib/terms";
 
 /** Read access: the owning TEACHER, or an ASSISTANT granted this laboratory's subject — see `requireLaboratoryAccess`. */
 export async function GET(request: NextRequest, { params }: { params: { labId: string } }) {
@@ -12,8 +13,19 @@ export async function GET(request: NextRequest, { params }: { params: { labId: s
   if ("response" in auth) return auth.response;
   const { laboratory: lab } = auth;
 
-  const subject = await prisma.subject.findUnique({ where: { id: lab.subjectId }, select: { id: true, name: true } });
-  const laboratory = { ...lab, subject };
+  const [subject, term, clonedFrom] = await Promise.all([
+    prisma.subject.findUnique({ where: { id: lab.subjectId }, select: { id: true, name: true } }),
+    prisma.academicTerm.findUniqueOrThrow({ where: { id: lab.termId } }),
+    lab.clonedFromId
+      ? prisma.laboratory.findUnique({ where: { id: lab.clonedFromId }, select: { id: true, title: true, term: true } })
+      : null,
+  ]);
+  const laboratory = {
+    ...lab,
+    subject,
+    term: { id: term.id, label: termLabel(term), status: term.status },
+    clonedFrom: clonedFrom ? { id: clonedFrom.id, title: clonedFrom.title, termLabel: termLabel(clonedFrom.term) } : null,
+  };
 
   const parsed = parseLaboratory(laboratory.markdownSource);
   if (!parsed.ok) {

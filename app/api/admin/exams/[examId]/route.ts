@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { ScreenCaptureIntervalSchema } from "@/lib/validation/exam-schema";
+import { termLabel } from "@/lib/terms";
 
 export async function GET(request: NextRequest, { params }: { params: { examId: string } }) {
   const auth = await requireAdminSession(request);
@@ -10,14 +11,26 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
 
   const exam = await prisma.exam.findFirst({
     where: { id: params.examId, createdById: auth.session.userId },
-    include: { questions: { orderBy: { order: "asc" } } },
+    include: {
+      questions: { orderBy: { order: "asc" } },
+      term: true,
+      subjectRef: { select: { id: true, name: true } },
+      clonedFrom: { select: { id: true, title: true, term: true } },
+    },
   });
 
   if (!exam) {
     return NextResponse.json({ error: "Examen no encontrado." }, { status: 404 });
   }
 
-  return NextResponse.json({ exam });
+  const { term, clonedFrom, ...rest } = exam;
+  return NextResponse.json({
+    exam: {
+      ...rest,
+      term: { id: term.id, label: termLabel(term), status: term.status },
+      clonedFrom: clonedFrom ? { id: clonedFrom.id, title: clonedFrom.title, termLabel: termLabel(clonedFrom.term) } : null,
+    },
+  });
 }
 
 const PatchSchema = z

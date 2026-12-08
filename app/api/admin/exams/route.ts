@@ -7,13 +7,16 @@ import { ExamImportSchema, ideConfigInputOf } from "@/lib/validation/exam-schema
 import { normalizeIdeConfig } from "@/lib/code-runner/ide-config";
 import type { IdeConfig } from "@/lib/code-runner/types";
 import { generatePublicToken } from "@/lib/tokens";
+import { requireOwnedTerm, termIdFromQuery } from "@/lib/terms-server";
+import { termLabel } from "@/lib/terms";
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
   if ("response" in auth) return auth.response;
 
+  const termId = termIdFromQuery(request.nextUrl.searchParams);
   const exams = await prisma.exam.findMany({
-    where: { createdById: auth.session.userId },
+    where: { createdById: auth.session.userId, ...(termId ? { termId } : {}) },
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { questions: true, attempts: true } },
@@ -22,6 +25,7 @@ export async function GET(request: NextRequest) {
         select: { answers: { select: { autoScore: true, manualScore: true } } },
       },
       subjectRef: { select: { id: true, name: true } },
+      term: { select: { id: true, year: true, period: true, status: true } },
     },
   });
 
@@ -43,6 +47,8 @@ export async function GET(request: NextRequest) {
       ),
       accessMode: exam.accessMode,
       materia: exam.subjectRef ? { id: exam.subjectRef.id, name: exam.subjectRef.name } : null,
+      term: { id: exam.term.id, label: termLabel(exam.term), status: exam.term.status },
+      clonedFromId: exam.clonedFromId,
     })),
   });
 }
@@ -50,6 +56,7 @@ export async function GET(request: NextRequest) {
 const ExamAccessSchema = z.object({
   subjectId: z.string().min(1, "Selecciona una materia"),
   accessMode: z.enum(["OPEN", "REGISTERED"]).default("OPEN"),
+  termId: z.string().min(1, "Selecciona una gestión"),
 });
 
 export async function POST(request: NextRequest) {
@@ -81,6 +88,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
   }
 
+  const owned = await requireOwnedTerm(auth.session.userId, access.data.termId, { requireOpen: true });
+  if ("response" in owned) return owned.response;
+
   const { metadata, settings, questions } = parsed.data;
 
   // Already validated by the schema's superRefine; normalized again here to get the stored shape.
@@ -96,9 +106,11 @@ export async function POST(request: NextRequest) {
     data: {
       title: metadata.title,
       career: metadata.career,
-      academicTerm: metadata.academicTerm,
+      // La gestión elegida en el panel manda sobre el texto libre del JSON.
+      academicTerm: termLabel(owned.term),
       subject: metadata.subject,
       subjectId: subject.id,
+      termId: owned.term.id,
       accessMode: access.data.accessMode,
       examDate: new Date(`${metadata.examDate}T00:00:00.000Z`),
       durationMinutes: metadata.durationMinutes,

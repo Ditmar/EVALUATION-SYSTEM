@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { resolveLaboratoryRepositorySnapshots, syncLaboratoryRepositories } from "@/lib/laboratory/repository-sync";
+import { requireOwnedTerm, termIdFromQuery } from "@/lib/terms-server";
+import { termLabel } from "@/lib/terms";
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
@@ -13,7 +15,8 @@ export async function GET(request: NextRequest) {
   // TEACHER: everything they own (unchanged). ASSISTANT: only laboratories
   // in a subject they've been granted — never their own `createdById` (an
   // assistant never owns a laboratory).
-  const where =
+  const termId = termIdFromQuery(request.nextUrl.searchParams);
+  const ownership: Prisma.LaboratoryWhereInput =
     auth.session.role === "ASSISTANT"
       ? {
           subjectId: {
@@ -28,10 +31,11 @@ export async function GET(request: NextRequest) {
       : { createdById: auth.session.userId };
 
   const laboratories = await prisma.laboratory.findMany({
-    where,
+    where: { ...ownership, ...(termId ? { termId } : {}) },
     orderBy: { createdAt: "desc" },
     include: {
       subject: { select: { id: true, name: true } },
+      term: { select: { id: true, year: true, period: true, status: true } },
       _count: { select: { submissions: true } },
     },
   });
@@ -51,6 +55,8 @@ export async function GET(request: NextRequest) {
         totalPoints: lab.totalPoints,
         durationMinutes: lab.durationMinutes,
         subject: { id: lab.subject.id, name: lab.subject.name },
+        term: { id: lab.term.id, label: termLabel(lab.term), status: lab.term.status },
+        clonedFromId: lab.clonedFromId,
         questionCount: questions.length,
         automaticCount: questions.filter((q) => q.evaluator === "automatic").length,
         manualCount: questions.filter((q) => q.evaluator === "manual").length,
@@ -65,6 +71,7 @@ export async function GET(request: NextRequest) {
 const CreateLaboratorySchema = z.object({
   markdownSource: z.string().min(1, "El contenido Markdown es requerido."),
   subjectId: z.string().min(1, "Selecciona una materia."),
+  termId: z.string().min(1, "Selecciona una gestión."),
 });
 
 export async function POST(request: NextRequest) {
@@ -92,6 +99,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
   }
 
+  const owned = await requireOwnedTerm(auth.session.userId, parsedBody.data.termId, { requireOpen: true });
+  if ("response" in owned) return owned.response;
+
   const totalPoints = parsed.laboratory.questions.reduce((sum, q) => sum + q.points, 0);
 
   try {
@@ -105,6 +115,7 @@ export async function POST(request: NextRequest) {
         durationMinutes: parsed.laboratory.metadata.duration,
         status: parsed.laboratory.metadata.status.toUpperCase() as "DRAFT" | "PUBLISHED" | "ARCHIVED",
         subjectId: subject.id,
+        termId: owned.term.id,
         createdById: auth.session.userId,
       },
     });
@@ -138,7 +149,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json(
-        { error: `Ya existe un laboratorio con id "${parsed.laboratory.metadata.id}". Cambia el "id" del frontmatter.` },
+        {
+          error: `Ya existe un laboratorio con id "${parsed.laboratory.metadata.id}" en la gestión ${termLabel(owned.term)}. Cambia el "id" del frontmatter.`,
+        },
         { status: 409 }
       );
     }

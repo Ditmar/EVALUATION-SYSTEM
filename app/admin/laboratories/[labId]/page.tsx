@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import { LaboratoryStatusControl } from "@/components/admin/LaboratoryStatusControl";
 import { LaboratorySubmissionsTable } from "@/components/admin/LaboratorySubmissionsTable";
+import { ReuseButton } from "@/components/admin/ReuseDialog";
 
 const STATUS_LABEL = { DRAFT: "Borrador", PUBLISHED: "Publicado", ARCHIVED: "Archivado" } as const;
 const STATUS_TONE = { DRAFT: "gray", PUBLISHED: "green", ARCHIVED: "yellow" } as const;
@@ -20,6 +21,8 @@ interface LaboratoryDetail {
   totalPoints: number;
   durationMinutes: number | null;
   subject: { id: string; name: string };
+  term: { id: string; label: string; status: "OPEN" | "CLOSED" };
+  clonedFrom: { id: string; title: string; termLabel: string } | null;
 }
 
 export default function LaboratoryDetailPage({ params }: { params: { labId: string } }) {
@@ -53,10 +56,30 @@ export default function LaboratoryDetailPage({ params }: { params: { labId: stri
             {laboratory.subject.name} · {laboratory.totalPoints} puntos
             {laboratory.durationMinutes ? ` · ${laboratory.durationMinutes} minutos` : ""} · versión {laboratory.version}
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <Badge tone={laboratory.term.status === "OPEN" ? "blue" : "gray"}>
+              Gestión {laboratory.term.label}
+              {laboratory.term.status === "CLOSED" ? " (cerrada)" : ""}
+            </Badge>
+            {laboratory.clonedFrom && role === "TEACHER" && (
+              <span>
+                Reutilizado de{" "}
+                <Link href={`/admin/laboratories/${laboratory.clonedFrom.id}`} className="text-brand-600 hover:underline">
+                  {laboratory.clonedFrom.title} ({laboratory.clonedFrom.termLabel})
+                </Link>
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3">
           {role === "TEACHER" ? (
             <>
+              <ReuseButton
+                kind="laboratory"
+                itemId={laboratory.id}
+                currentTermId={laboratory.term.id}
+                currentSubjectId={laboratory.subject.id}
+              />
               <Link href={`/admin/laboratories/${laboratory.id}/edit`}>
                 <Button variant="secondary">Editar</Button>
               </Link>
@@ -68,7 +91,12 @@ export default function LaboratoryDetailPage({ params }: { params: { labId: stri
         </div>
       </div>
 
-      {laboratory.status !== "PUBLISHED" && (
+      {laboratory.term.status === "CLOSED" ? (
+        <Card className="text-sm text-amber-700">
+          La gestión {laboratory.term.label} está cerrada; los estudiantes ya no pueden ver ni responder este laboratorio. Puedes
+          seguir revisando y calificando sus entregas.
+        </Card>
+      ) : laboratory.status !== "PUBLISHED" && (
         <Card className="text-sm text-amber-700">
           Este laboratorio aún no está publicado; los estudiantes matriculados en {laboratory.subject.name} no podrán verlo hasta que
           lo publiques.

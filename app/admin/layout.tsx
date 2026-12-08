@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { TermProvider } from "@/components/admin/TermProvider";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <ToastProvider>
+      <TermProvider>
       <div className="min-h-screen bg-slate-50 lg:pl-64">
         {/* Desktop sidebar — fixed, always visible at lg+ */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
@@ -56,6 +58,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         <main className="mx-auto max-w-screen-2xl px-6 py-8 lg:px-10">{children}</main>
       </div>
+      </TermProvider>
     </ToastProvider>
   );
 }

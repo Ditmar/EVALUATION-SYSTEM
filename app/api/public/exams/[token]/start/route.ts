@@ -17,8 +17,12 @@ export async function POST(request: NextRequest, { params }: { params: { token: 
   const limited = checkPublicRateLimit(request, "start");
   if (limited) return limited;
 
-  const exam = await prisma.exam.findUnique({ where: { publicToken: params.token } });
-  if (!exam || !exam.isPublished) {
+  // Un examen de una gestión cerrada deja de estar disponible aunque siga publicado.
+  const exam = await prisma.exam.findUnique({
+    where: { publicToken: params.token },
+    include: { term: { select: { status: true } } },
+  });
+  if (!exam || !exam.isPublished || exam.term.status !== "OPEN") {
     return NextResponse.json({ error: "Examen no encontrado o no disponible." }, { status: 404 });
   }
   if (exam.accessMode !== "REGISTERED") {
@@ -44,11 +48,13 @@ export async function POST(request: NextRequest, { params }: { params: { token: 
   }
 
   const enrolled = await prisma.enrollment.findUnique({
-    where: { studentId_subjectId: { studentId: student.id, subjectId: exam.subjectId } },
+    where: {
+      studentId_subjectId_termId: { studentId: student.id, subjectId: exam.subjectId, termId: exam.termId },
+    },
   });
   if (!enrolled) {
     return NextResponse.json(
-      { error: "No estás matriculado en la materia de este examen." },
+      { error: "No estás matriculado en la materia de este examen en esta gestión." },
       { status: 403 }
     );
   }

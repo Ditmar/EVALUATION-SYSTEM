@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
+import { termQuery, useTerms } from "@/components/admin/TermProvider";
+import { TermNotice } from "@/components/admin/TermNotice";
 
 interface ExamSummary {
   id: string;
@@ -19,16 +21,20 @@ interface ExamSummary {
   pendingReview: boolean;
   accessMode: "OPEN" | "REGISTERED";
   materia: { id: string; name: string } | null;
+  clonedFromId: string | null;
 }
 
 export function ExamList() {
+  const { terms, selectedTerm } = useTerms();
   const [exams, setExams] = useState<ExamSummary[] | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/exams")
+    if (terms === null) return;
+    setExams(null);
+    fetch(`/api/admin/exams${termQuery(selectedTerm)}`)
       .then((res) => res.json())
       .then((data) => setExams(data.exams ?? []));
-  }, []);
+  }, [terms, selectedTerm]);
 
   if (exams === null) {
     return (
@@ -40,13 +46,20 @@ export function ExamList() {
 
   if (exams.length === 0) {
     return (
-      <Card className="text-center text-slate-500">
-        Aún no has creado ningún examen. Usa el botón &quot;Nuevo examen&quot; para importar uno desde JSON.
-      </Card>
+      <>
+        <TermNotice />
+        <Card className="text-center text-slate-500">
+          {selectedTerm
+            ? `No hay exámenes en la gestión ${selectedTerm.label}. Importa uno con "Nuevo examen" o reutiliza uno de otra gestión desde su página.`
+            : "Aún no has creado ningún examen."}
+        </Card>
+      </>
     );
   }
 
   return (
+    <>
+    <TermNotice />
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {exams.map((exam) => (
         <Link key={exam.id} href={`/admin/exams/${exam.id}`} className="block h-full">
@@ -69,6 +82,7 @@ export function ExamList() {
             <div className="mt-4 flex flex-1 flex-wrap items-end gap-2">
               {exam.materia && <Badge tone="blue">{exam.materia.name}</Badge>}
               {exam.accessMode === "REGISTERED" && <Badge tone="gray">Registrado</Badge>}
+              {exam.clonedFromId && <Badge tone="gray">Reutilizado</Badge>}
               {exam.finishedAttemptCount > 0 && (
                 <Badge tone={exam.pendingReview ? "yellow" : "green"}>
                   {exam.pendingReview ? "Pendiente de calificación" : "Calificado"}
@@ -79,5 +93,6 @@ export function ExamList() {
         </Link>
       ))}
     </div>
+    </>
   );
 }

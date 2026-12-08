@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useTerms } from "@/components/admin/TermProvider";
 
 interface StudentRow {
   id: string;
@@ -33,6 +34,8 @@ export function SubjectStudentsPanel({
   onChanged?: () => void;
 }) {
   const { showToast } = useToast();
+  const { selectedTerm, reload: reloadTerms } = useTerms();
+  const canAdd = selectedTerm?.status === "OPEN";
   const [students, setStudents] = useState<StudentRow[] | null>(null);
   const [ci, setCi] = useState("");
   const [nombres, setNombres] = useState("");
@@ -41,7 +44,11 @@ export function SubjectStudentsPanel({
   const [adding, setAdding] = useState(false);
 
   async function load() {
-    const res = await fetch(`/api/admin/students?subjectId=${subjectId}`);
+    if (!selectedTerm) {
+      setStudents([]);
+      return;
+    }
+    const res = await fetch(`/api/admin/students?subjectId=${subjectId}&termId=${encodeURIComponent(selectedTerm.id)}`);
     const data = await res.json().catch(() => ({}));
     setStudents(data.students ?? []);
   }
@@ -49,11 +56,11 @@ export function SubjectStudentsPanel({
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectId]);
+  }, [subjectId, selectedTerm?.id]);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!ci.trim() || !nombres.trim() || !apellidos.trim()) return;
+    if (!ci.trim() || !nombres.trim() || !apellidos.trim() || !selectedTerm) return;
     setAdding(true);
     try {
       const res = await fetch("/api/admin/students/import", {
@@ -69,6 +76,7 @@ export function SubjectStudentsPanel({
               materia: subjectName,
             },
           ],
+          termId: selectedTerm.id,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -85,7 +93,8 @@ export function SubjectStudentsPanel({
       setCorreo("");
       await load();
       onChanged?.();
-      showToast(row.status === "created" ? "Estudiante agregado." : "Estudiante ya existía, matriculado en esta materia.", "success");
+      reloadTerms();
+      showToast(row.status === "created" ? "Estudiante agregado." : "Estudiante ya existía, matriculado en esta materia y gestión.", "success");
     } finally {
       setAdding(false);
     }
@@ -93,6 +102,16 @@ export function SubjectStudentsPanel({
 
   return (
     <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">
+      {canAdd ? (
+        <p className="text-xs text-slate-500">
+          Inscritos en {subjectName} durante la gestión <strong>{selectedTerm?.label}</strong>.
+        </p>
+      ) : (
+        <p className="text-xs text-amber-700">
+          {selectedTerm ? `La gestión ${selectedTerm.label} está cerrada: no se pueden agregar estudiantes.` : "Abre una gestión para inscribir estudiantes."}
+        </p>
+      )}
+      {canAdd && (
       <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-2">
         <div>
           <label className="label text-xs">CI</label>
@@ -114,13 +133,14 @@ export function SubjectStudentsPanel({
           {adding ? "Agregando..." : "Agregar"}
         </Button>
       </form>
+      )}
 
       {students === null ? (
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Spinner /> Cargando...
         </div>
       ) : students.length === 0 ? (
-        <p className="text-sm text-slate-500">Todavía no hay estudiantes matriculados en esta materia.</p>
+        <p className="text-sm text-slate-500">Todavía no hay estudiantes matriculados en esta materia en esta gestión.</p>
       ) : (
         <table className="w-full text-left text-sm">
           <thead className="text-slate-500">

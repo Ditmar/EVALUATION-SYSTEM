@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
+import { termQuery, useTerms } from "@/components/admin/TermProvider";
+import { TermNotice } from "@/components/admin/TermNotice";
 
 interface LaboratorySummary {
   id: string;
@@ -18,6 +20,7 @@ interface LaboratorySummary {
   manualCount: number;
   aiCount: number;
   submissionCount: number;
+  clonedFromId: string | null;
 }
 
 const STATUS_LABEL: Record<LaboratorySummary["status"], string> = {
@@ -33,13 +36,16 @@ const STATUS_TONE: Record<LaboratorySummary["status"], "gray" | "green" | "yello
 };
 
 export function LaboratoryList() {
+  const { terms, selectedTerm } = useTerms();
   const [laboratories, setLaboratories] = useState<LaboratorySummary[] | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/laboratories")
+    if (terms === null) return;
+    setLaboratories(null);
+    fetch(`/api/admin/laboratories${termQuery(selectedTerm)}`)
       .then((res) => res.json())
       .then((data) => setLaboratories(data.laboratories ?? []));
-  }, []);
+  }, [terms, selectedTerm]);
 
   if (laboratories === null) {
     return (
@@ -51,13 +57,20 @@ export function LaboratoryList() {
 
   if (laboratories.length === 0) {
     return (
-      <Card className="text-center text-slate-500">
-        Aún no has creado ningún laboratorio. Usa el botón &quot;Nuevo laboratorio&quot; para subir un archivo Markdown.
-      </Card>
+      <>
+        <TermNotice />
+        <Card className="text-center text-slate-500">
+          {selectedTerm
+            ? `No hay laboratorios en la gestión ${selectedTerm.label}.`
+            : "Aún no hay laboratorios."}
+        </Card>
+      </>
     );
   }
 
   return (
+    <>
+    <TermNotice />
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {laboratories.map((lab) => (
         <Link key={lab.id} href={`/admin/laboratories/${lab.id}`} className="block h-full">
@@ -75,12 +88,14 @@ export function LaboratoryList() {
             <p className="mt-2 text-xs text-slate-400">
               {lab.questionCount} preguntas ({lab.automaticCount} automáticas · {lab.manualCount} manuales · {lab.aiCount} IA)
             </p>
-            <div className="mt-4 flex flex-1 items-end">
+            <div className="mt-4 flex flex-1 flex-wrap items-end gap-2">
               <Badge tone="gray">{lab.submissionCount} entregas</Badge>
+              {lab.clonedFromId && <Badge tone="gray">Reutilizado</Badge>}
             </div>
           </Card>
         </Link>
       ))}
     </div>
+    </>
   );
 }

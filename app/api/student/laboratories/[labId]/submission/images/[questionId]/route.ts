@@ -16,6 +16,7 @@ import {
 } from "@/lib/laboratory/image-upload";
 import { deleteObject, getReadUrl, isR2Configured, putObject } from "@/lib/storage/r2";
 import type { AnswersMap, ImageQuestion } from "@/lib/laboratory/types";
+import { closedLaboratoryTermResponse } from "@/lib/terms-server";
 
 type Params = { params: { labId: string; questionId: string } };
 
@@ -89,6 +90,8 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ error: "Este laboratorio ya fue enviado." }, { status: 409 });
   }
+  const closedTerm = await closedLaboratoryTermResponse(params.labId);
+  if (closedTerm) return closedTerm;
   if (!isR2Configured()) {
     return NextResponse.json({ error: "El almacenamiento de imágenes no está configurado." }, { status: 503 });
   }
@@ -151,6 +154,8 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ error: "Este laboratorio ya fue enviado." }, { status: 409 });
   }
+  const closedTerm = await closedLaboratoryTermResponse(params.labId);
+  if (closedTerm) return closedTerm;
 
   const answers = { ...((submission.answers as AnswersMap | null) ?? {}) };
   const previousKey = storedKey(answers, params.questionId, prefix);

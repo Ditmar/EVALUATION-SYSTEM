@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
+import { termIdFromQuery } from "@/lib/terms-server";
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
   if ("response" in auth) return auth.response;
 
   const subjectId = request.nextUrl.searchParams.get("subjectId");
+  const termId = termIdFromQuery(request.nextUrl.searchParams);
 
   const enrollments = await prisma.enrollment.findMany({
     where: {
       subject: { createdById: auth.session.userId },
       ...(subjectId ? { subjectId } : {}),
+      ...(termId ? { termId } : {}),
     },
     include: {
       student: { select: { id: true, ci: true, nombres: true, apellidos: true, correo: true, passwordHash: true, mustChangePassword: true } },

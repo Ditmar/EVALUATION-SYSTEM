@@ -8,13 +8,20 @@ import { finalizeSubmission } from "@/lib/laboratory/submission";
 import { getLatestGithubAttemptsBySubmission } from "@/lib/laboratory/github-attempts";
 import type { AnswersMap } from "@/lib/laboratory/types";
 import { countRunsByQuestion } from "@/lib/code-runner/run-service";
+import { CLOSED_TERM_STUDENT_ERROR, closedLaboratoryTermResponse } from "@/lib/terms-server";
 
 async function requireEnrolledPublishedLab(labId: string, studentId: string) {
-  const laboratory = await prisma.laboratory.findFirst({ where: { id: labId, status: "PUBLISHED" } });
+  const laboratory = await prisma.laboratory.findFirst({
+    where: { id: labId, status: "PUBLISHED" },
+    include: { term: { select: { status: true } } },
+  });
   if (!laboratory) return { error: "Laboratorio no encontrado." as const };
+  if (laboratory.term.status !== "OPEN") return { error: CLOSED_TERM_STUDENT_ERROR };
 
   const enrolled = await prisma.enrollment.findUnique({
-    where: { studentId_subjectId: { studentId, subjectId: laboratory.subjectId } },
+    where: {
+      studentId_subjectId_termId: { studentId, subjectId: laboratory.subjectId, termId: laboratory.termId },
+    },
   });
   if (!enrolled) return { error: "No estás matriculado en la materia de este laboratorio." as const };
 
@@ -88,6 +95,8 @@ export async function POST(request: NextRequest, { params }: { params: { labId: 
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ submission });
   }
+  const closed = await closedLaboratoryTermResponse(params.labId);
+  if (closed) return closed;
 
   const parsed = parseLaboratory(submission.markdownSnapshot);
   if (!parsed.ok) {

@@ -7,16 +7,20 @@ import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/ToastProvider";
 import { SubjectStudentsPanel } from "@/components/admin/SubjectStudentsPanel";
+import { termQuery, useTerms } from "@/components/admin/TermProvider";
 
 interface Subject {
   id: string;
   name: string;
   examCount: number;
+  laboratoryCount: number;
   studentCount: number;
+  inUse: boolean;
 }
 
 export function SubjectManager() {
   const { showToast } = useToast();
+  const { terms, selectedTerm } = useTerms();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -24,14 +28,16 @@ export function SubjectManager() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   async function load() {
-    const res = await fetch("/api/admin/subjects");
+    const res = await fetch(`/api/admin/subjects${termQuery(selectedTerm)}`);
     const data = await res.json();
     setSubjects(data.subjects ?? []);
   }
 
   useEffect(() => {
+    if (terms === null) return;
     load();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terms, selectedTerm]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -90,7 +96,11 @@ export function SubjectManager() {
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-medium text-slate-900">Materias</h2>
+        <h2 className="mb-1 font-medium text-slate-900">Materias</h2>
+        <p className="mb-3 text-sm text-slate-500">
+          Las materias se mantienen de una gestión a otra. Los conteos e inscritos son de la gestión{" "}
+          <strong className="text-slate-700">{selectedTerm?.label ?? "—"}</strong>.
+        </p>
         {subjects === null ? (
           <div className="flex items-center gap-2 text-slate-500">
             <Spinner /> Cargando...
@@ -103,6 +113,7 @@ export function SubjectManager() {
               <tr>
                 <th className="py-2 pr-4">Nombre</th>
                 <th className="py-2 pr-4">Exámenes</th>
+                <th className="py-2 pr-4">Laboratorios</th>
                 <th className="py-2 pr-4">Estudiantes</th>
                 <th className="py-2 pr-4"></th>
               </tr>
@@ -113,6 +124,7 @@ export function SubjectManager() {
                   <tr className="border-t border-slate-100">
                     <td className="py-2 pr-4">{s.name}</td>
                     <td className="py-2 pr-4">{s.examCount}</td>
+                    <td className="py-2 pr-4">{s.laboratoryCount}</td>
                     <td className="py-2 pr-4">{s.studentCount}</td>
                     <td className="py-2 pr-4 text-right">
                       <div className="flex items-center justify-end gap-4">
@@ -121,12 +133,12 @@ export function SubjectManager() {
                           onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
                           className="text-sm text-brand-600 hover:underline"
                         >
-                          {expandedId === s.id ? "Ocultar estudiantes" : "Agregar estudiantes"}
+                          {expandedId === s.id ? "Ocultar estudiantes" : "Ver / agregar estudiantes"}
                         </button>
                         <button
                           type="button"
-                          disabled={s.examCount > 0 || deletingId === s.id}
-                          title={s.examCount > 0 ? "No se puede eliminar: tiene exámenes asociados" : undefined}
+                          disabled={s.inUse || deletingId === s.id}
+                          title={s.inUse ? "No se puede eliminar: tiene exámenes o laboratorios (en alguna gestión)" : undefined}
                           onClick={() => handleDelete(s.id)}
                           className="text-sm text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-300 disabled:no-underline"
                         >
@@ -137,7 +149,7 @@ export function SubjectManager() {
                   </tr>
                   {expandedId === s.id && (
                     <tr>
-                      <td colSpan={4} className="p-0">
+                      <td colSpan={5} className="p-0">
                         <SubjectStudentsPanel subjectId={s.id} subjectName={s.name} onChanged={load} />
                       </td>
                     </tr>

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireStudentSession } from "@/lib/auth/require-student";
 import { mergeAnswer } from "@/lib/laboratory/submission";
 import type { AnswersMap, AnswerValue } from "@/lib/laboratory/types";
+import { closedLaboratoryTermResponse } from "@/lib/terms-server";
 
 // `ide` answers: editable files + stdin. Names/sizes are re-validated against
 // the question when the code runs; here we only bound the payload.
@@ -40,6 +41,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { labId:
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ error: "Este laboratorio ya fue enviado." }, { status: 409 });
   }
+  const closedTerm = await closedLaboratoryTermResponse(params.labId);
+  if (closedTerm) return closedTerm;
 
   const nextAnswers = mergeAnswer(
     submission.answers as AnswersMap | null,

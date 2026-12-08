@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireStudentSession } from "@/lib/auth/require-student";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { validatePullRequestSubmission } from "@/lib/laboratory/github-submission";
+import { closedLaboratoryTermResponse } from "@/lib/terms-server";
 
 const BodySchema = z.object({ questionId: z.string().min(1), pullRequestUrl: z.string().min(1) });
 
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest, { params }: { params: { labId: 
   if (submission.status !== "IN_PROGRESS") {
     return NextResponse.json({ error: "Este laboratorio ya fue enviado." }, { status: 409 });
   }
+  const closedTerm = await closedLaboratoryTermResponse(params.labId);
+  if (closedTerm) return closedTerm;
 
   const parsed = parseLaboratory(submission.markdownSnapshot);
   if (!parsed.ok) {

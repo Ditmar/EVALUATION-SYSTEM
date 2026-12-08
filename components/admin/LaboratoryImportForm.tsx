@@ -9,6 +9,8 @@ import { TextArea } from "@/components/ui/TextArea";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { LaboratoryPreview } from "@/components/admin/LaboratoryPreview";
+import { useTerms } from "@/components/admin/TermProvider";
+import { TermNotice, useCanCreateInTerm } from "@/components/admin/TermNotice";
 
 interface Subject {
   id: string;
@@ -104,6 +106,8 @@ Implemente una función que ejecute Dijkstra.
 export function LaboratoryImportForm() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { selectedTerm } = useTerms();
+  const canCreate = useCanCreateInTerm();
   const [raw, setRaw] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ laboratory: LaboratoryDefinition; warnings: LaboratoryParseWarning[] } | null>(null);
@@ -149,7 +153,7 @@ export function LaboratoryImportForm() {
       const res = await fetch("/api/admin/laboratories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markdownSource: raw, subjectId }),
+        body: JSON.stringify({ markdownSource: raw, subjectId, termId: selectedTerm?.id }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -167,6 +171,7 @@ export function LaboratoryImportForm() {
 
   return (
     <div className="space-y-6">
+      <TermNotice creating />
       <Card>
         <h2 className="mb-3 font-medium text-slate-900">Materia</h2>
         <Select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
@@ -217,7 +222,7 @@ export function LaboratoryImportForm() {
             <Button variant="secondary" onClick={handleValidate} type="button" disabled={!raw.trim()}>
               Validar y previsualizar
             </Button>
-            <Button onClick={handleSave} disabled={!preview || !subjectId || saving} type="button">
+            <Button onClick={handleSave} disabled={!preview || !subjectId || saving || !canCreate} type="button">
               {saving ? "Guardando..." : "Guardar borrador"}
             </Button>
           </div>

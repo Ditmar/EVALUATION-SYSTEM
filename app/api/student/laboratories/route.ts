@@ -6,14 +6,19 @@ export async function GET(request: NextRequest) {
   const auth = await requireStudentSession(request);
   if ("response" in auth) return auth.response;
 
+  // Solo las inscripciones de gestiones abiertas, y de cada una solo los
+  // laboratorios de esa misma materia y gestión.
   const enrollments = await prisma.enrollment.findMany({
-    where: { studentId: auth.session.studentId },
-    select: { subjectId: true },
+    where: { studentId: auth.session.studentId, term: { status: "OPEN" } },
+    select: { subjectId: true, termId: true },
   });
-  const subjectIds = enrollments.map((e) => e.subjectId);
+  if (enrollments.length === 0) return NextResponse.json({ laboratories: [] });
 
   const laboratories = await prisma.laboratory.findMany({
-    where: { status: "PUBLISHED", subjectId: { in: subjectIds } },
+    where: {
+      status: "PUBLISHED",
+      OR: enrollments.map((e) => ({ subjectId: e.subjectId, termId: e.termId })),
+    },
     orderBy: { createdAt: "desc" },
     include: {
       subject: { select: { id: true, name: true } },

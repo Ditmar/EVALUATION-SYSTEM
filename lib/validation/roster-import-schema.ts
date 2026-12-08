@@ -19,6 +19,9 @@ export type RosterEntryInput = z.infer<typeof RosterEntrySchema>;
 
 export const RosterImportSchema = z.object({
   entries: z.array(RosterEntrySchema).min(1, "Debe incluir al menos un estudiante").max(2000),
+  // Gestión en la que se inscribe a los estudiantes. Opcional en el esquema
+  // para que el formulario valide el JSON pegado (que no la trae); la API la exige.
+  termId: z.string().min(1).optional(),
 });
 
 export type RosterImportInput = z.infer<typeof RosterImportSchema>;
