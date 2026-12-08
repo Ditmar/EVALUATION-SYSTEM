@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
         subject: { id: lab.subject.id, name: lab.subject.name },
         term: { id: lab.term.id, label: termLabel(lab.term), status: lab.term.status },
         clonedFromId: lab.clonedFromId,
+        tags: lab.tags,
         questionCount: questions.length,
         automaticCount: questions.filter((q) => q.evaluator === "automatic").length,
         manualCount: questions.filter((q) => q.evaluator === "manual").length,

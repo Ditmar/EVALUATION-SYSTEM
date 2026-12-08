@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { Badge } from "@/components/ui/Badge";
 import { ReuseButton } from "@/components/admin/ReuseDialog";
+import { TagEditor } from "@/components/admin/TagEditor";
 
 interface ExamDetail {
   id: string;
@@ -28,6 +29,7 @@ interface ExamDetail {
   subjectId: string | null;
   term: { id: string; label: string; status: "OPEN" | "CLOSED" };
   clonedFrom: { id: string; title: string; termLabel: string } | null;
+  tags: string[];
 }
 
 export default function ExamDetailPage({ params }: { params: { examId: string } }) {
@@ -71,6 +73,9 @@ export default function ExamDetailPage({ params }: { params: { examId: string } 
                 </Link>
               </span>
             )}
+          </div>
+          <div className="mt-2">
+            <TagEditor endpoint={`/api/admin/exams/${exam.id}`} initialTags={exam.tags} />
           </div>
         </div>
         <div className="flex items-center gap-3">

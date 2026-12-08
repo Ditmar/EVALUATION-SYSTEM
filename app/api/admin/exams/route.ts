@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
       materia: exam.subjectRef ? { id: exam.subjectRef.id, name: exam.subjectRef.name } : null,
       term: { id: exam.term.id, label: termLabel(exam.term), status: exam.term.status },
       clonedFromId: exam.clonedFromId,
+      tags: exam.tags,
     })),
   });
 }

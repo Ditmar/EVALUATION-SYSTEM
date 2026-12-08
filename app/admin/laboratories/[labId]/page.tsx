@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { LaboratoryStatusControl } from "@/components/admin/LaboratoryStatusControl";
 import { LaboratorySubmissionsTable } from "@/components/admin/LaboratorySubmissionsTable";
 import { ReuseButton } from "@/components/admin/ReuseDialog";
+import { TagEditor } from "@/components/admin/TagEditor";
 
 const STATUS_LABEL = { DRAFT: "Borrador", PUBLISHED: "Publicado", ARCHIVED: "Archivado" } as const;
 const STATUS_TONE = { DRAFT: "gray", PUBLISHED: "green", ARCHIVED: "yellow" } as const;
@@ -23,6 +24,7 @@ interface LaboratoryDetail {
   subject: { id: string; name: string };
   term: { id: string; label: string; status: "OPEN" | "CLOSED" };
   clonedFrom: { id: string; title: string; termLabel: string } | null;
+  tags: string[];
 }
 
 export default function LaboratoryDetailPage({ params }: { params: { labId: string } }) {
@@ -70,6 +72,15 @@ export default function LaboratoryDetailPage({ params }: { params: { labId: stri
               </span>
             )}
           </div>
+          {role !== null && (
+            <div className="mt-2">
+              <TagEditor
+                endpoint={`/api/admin/laboratories/${laboratory.id}`}
+                initialTags={laboratory.tags}
+                editable={role === "TEACHER"}
+              />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {role === "TEACHER" ? (

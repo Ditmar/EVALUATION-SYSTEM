@@ -284,6 +284,10 @@ model Exam {
   subjectRef Subject?       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   accessMode ExamAccessMode @default(OPEN)
 
+  // Etiquetas libres del docente para clasificar ("Práctica", "Sin valor
+  // académico"...). Normalizadas con lib/tags.ts.
+  tags String[] @default([])
+
   termId String
   term   AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
 
@@ -480,6 +484,8 @@ model Laboratory {
   totalPoints     Float
   durationMinutes Int?
   status          LaboratoryStatus @default(DRAFT)
+  // Etiquetas libres del docente (ver `Exam.tags`).
+  tags            String[]         @default([])
 
   subjectId String
   subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)

@@ -7,6 +7,9 @@ import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { termQuery, useTerms } from "@/components/admin/TermProvider";
 import { TermNotice } from "@/components/admin/TermNotice";
+import { FilterBar, useListFilter } from "@/components/admin/ListFilter";
+import { TagBadge } from "@/components/admin/TagBadge";
+import { tagKey } from "@/lib/tags";
 
 interface LaboratorySummary {
   id: string;
@@ -21,6 +24,7 @@ interface LaboratorySummary {
   aiCount: number;
   submissionCount: number;
   clonedFromId: string | null;
+  tags: string[];
 }
 
 const STATUS_LABEL: Record<LaboratorySummary["status"], string> = {
@@ -38,6 +42,19 @@ const STATUS_TONE: Record<LaboratorySummary["status"], "gray" | "green" | "yello
 export function LaboratoryList() {
   const { terms, selectedTerm } = useTerms();
   const [laboratories, setLaboratories] = useState<LaboratorySummary[] | null>(null);
+  const subjectFilter = useListFilter(
+    "admin.labs.subject",
+    laboratories,
+    (lab) => [lab.subject].flatMap((s) => (s ? [{ key: s.id, name: s.name }] : [])),
+    "Sin materia"
+  );
+  // Encadenado: las etiquetas (y sus conteos) son las de la materia elegida.
+  const tagFilter = useListFilter(
+    "admin.labs.tag",
+    subjectFilter.filtered,
+    (lab) => lab.tags.map((t) => ({ key: tagKey(t), name: t })),
+    "Sin etiqueta"
+  );
 
   useEffect(() => {
     if (terms === null) return;
@@ -71,8 +88,15 @@ export function LaboratoryList() {
   return (
     <>
     <TermNotice />
+    <FilterBar label="Materia" filter={subjectFilter} />
+    <FilterBar
+      label="Etiqueta"
+      filter={tagFilter}
+      minOptions={1}
+      renderName={(o) => (o.isNone ? <em>{o.name}</em> : `#${o.name}`)}
+    />
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {laboratories.map((lab) => (
+      {tagFilter.filtered.map((lab) => (
         <Link key={lab.id} href={`/admin/laboratories/${lab.id}`} className="block h-full">
           <Card className="card-interactive flex h-full flex-col">
             <div className="mb-3 flex items-start justify-between gap-2">
@@ -91,6 +115,9 @@ export function LaboratoryList() {
             <div className="mt-4 flex flex-1 flex-wrap items-end gap-2">
               <Badge tone="gray">{lab.submissionCount} entregas</Badge>
               {lab.clonedFromId && <Badge tone="gray">Reutilizado</Badge>}
+              {lab.tags.map((t) => (
+                <TagBadge key={t} tag={t} />
+              ))}
             </div>
           </Card>
         </Link>

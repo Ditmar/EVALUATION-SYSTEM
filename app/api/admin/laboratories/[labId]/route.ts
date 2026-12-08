@@ -6,6 +6,7 @@ import { requireAdminSession, requireLaboratoryAccess } from "@/lib/auth/require
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { resolveLaboratoryRepositorySnapshots, syncLaboratoryRepositories } from "@/lib/laboratory/repository-sync";
 import { termLabel } from "@/lib/terms";
+import { TagsSchema } from "@/lib/tags";
 
 /** Read access: the owning TEACHER, or an ASSISTANT granted this laboratory's subject — see `requireLaboratoryAccess`. */
 export async function GET(request: NextRequest, { params }: { params: { labId: string } }) {
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest, { params }: { params: { labId: s
 const UpdateSchema = z.union([
   z.object({ markdownSource: z.string().min(1) }),
   z.object({ status: z.enum(["draft", "published", "archived"]) }),
+  z.object({ tags: TagsSchema }),
 ]);
 
 export async function PATCH(request: NextRequest, { params }: { params: { labId: string } }) {
@@ -57,6 +59,15 @@ export async function PATCH(request: NextRequest, { params }: { params: { labId:
   });
   if (!existing) {
     return NextResponse.json({ error: "Laboratorio no encontrado." }, { status: 404 });
+  }
+
+  // Las etiquetas son solo para organizar el panel: no cambian la versión.
+  if ("tags" in parsedBody.data) {
+    const laboratory = await prisma.laboratory.update({
+      where: { id: existing.id },
+      data: { tags: parsedBody.data.tags },
+    });
+    return NextResponse.json({ laboratory });
   }
 
   if ("status" in parsedBody.data) {

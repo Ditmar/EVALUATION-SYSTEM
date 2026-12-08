@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { ScreenCaptureIntervalSchema } from "@/lib/validation/exam-schema";
 import { termLabel } from "@/lib/terms";
+import { TagsSchema } from "@/lib/tags";
 
 export async function GET(request: NextRequest, { params }: { params: { examId: string } }) {
   const auth = await requireAdminSession(request);
@@ -39,6 +40,7 @@ const PatchSchema = z
     accessMode: z.enum(["OPEN", "REGISTERED"]).optional(),
     requireScreenCapture: z.boolean().optional(),
     screenCaptureIntervalMinutes: ScreenCaptureIntervalSchema.optional(),
+    tags: TagsSchema.optional(),
   })
   .refine((d) => Object.values(d).some((v) => v !== undefined), {
     message: "Debe incluir al menos un campo a actualizar.",
@@ -51,7 +53,10 @@ export async function PATCH(request: NextRequest, { params }: { params: { examId
   const body = await request.json().catch(() => null);
   const parsed = PatchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Datos inválidos." },
+      { status: 400 }
+    );
   }
 
   const existing = await prisma.exam.findFirst({
@@ -61,7 +66,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { examId
     return NextResponse.json({ error: "Examen no encontrado." }, { status: 404 });
   }
 
-  const { isPublished, accessMode, requireScreenCapture, screenCaptureIntervalMinutes } = parsed.data;
+  const { isPublished, accessMode, requireScreenCapture, screenCaptureIntervalMinutes, tags } = parsed.data;
 
   const exam = await prisma.exam.update({
     where: { id: params.examId },
@@ -74,6 +79,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { examId
       ...(accessMode !== undefined && { accessMode }),
       ...(requireScreenCapture !== undefined && { requireScreenCapture }),
       ...(screenCaptureIntervalMinutes !== undefined && { screenCaptureIntervalMinutes }),
+      ...(tags !== undefined && { tags }),
     },
   });
 

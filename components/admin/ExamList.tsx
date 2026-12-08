@@ -7,6 +7,9 @@ import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { termQuery, useTerms } from "@/components/admin/TermProvider";
 import { TermNotice } from "@/components/admin/TermNotice";
+import { FilterBar, useListFilter } from "@/components/admin/ListFilter";
+import { TagBadge } from "@/components/admin/TagBadge";
+import { tagKey } from "@/lib/tags";
 
 interface ExamSummary {
   id: string;
@@ -22,11 +25,25 @@ interface ExamSummary {
   accessMode: "OPEN" | "REGISTERED";
   materia: { id: string; name: string } | null;
   clonedFromId: string | null;
+  tags: string[];
 }
 
 export function ExamList() {
   const { terms, selectedTerm } = useTerms();
   const [exams, setExams] = useState<ExamSummary[] | null>(null);
+  const subjectFilter = useListFilter(
+    "admin.exams.subject",
+    exams,
+    (exam) => [exam.materia].flatMap((s) => (s ? [{ key: s.id, name: s.name }] : [])),
+    "Sin materia"
+  );
+  // Encadenado: las etiquetas (y sus conteos) son las de la materia elegida.
+  const tagFilter = useListFilter(
+    "admin.exams.tag",
+    subjectFilter.filtered,
+    (exam) => exam.tags.map((t) => ({ key: tagKey(t), name: t })),
+    "Sin etiqueta"
+  );
 
   useEffect(() => {
     if (terms === null) return;
@@ -60,8 +77,15 @@ export function ExamList() {
   return (
     <>
     <TermNotice />
+    <FilterBar label="Materia" filter={subjectFilter} />
+    <FilterBar
+      label="Etiqueta"
+      filter={tagFilter}
+      minOptions={1}
+      renderName={(o) => (o.isNone ? <em>{o.name}</em> : `#${o.name}`)}
+    />
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {exams.map((exam) => (
+      {tagFilter.filtered.map((exam) => (
         <Link key={exam.id} href={`/admin/exams/${exam.id}`} className="block h-full">
           <Card className="card-interactive flex h-full flex-col">
             <div className="mb-3 flex items-start justify-between gap-2">
@@ -83,6 +107,9 @@ export function ExamList() {
               {exam.materia && <Badge tone="blue">{exam.materia.name}</Badge>}
               {exam.accessMode === "REGISTERED" && <Badge tone="gray">Registrado</Badge>}
               {exam.clonedFromId && <Badge tone="gray">Reutilizado</Badge>}
+              {exam.tags.map((t) => (
+                <TagBadge key={t} tag={t} />
+              ))}
               {exam.finishedAttemptCount > 0 && (
                 <Badge tone={exam.pendingReview ? "yellow" : "green"}>
                   {exam.pendingReview ? "Pendiente de calificación" : "Calificado"}
