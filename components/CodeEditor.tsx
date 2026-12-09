@@ -85,6 +85,8 @@ interface CodeEditorProps {
   ideMode?: boolean;
   /** Off by default: in an evaluation, completions would be hints. */
   autocomplete?: boolean;
+  /** Color scheme; dark is used by code blocks on dark slides. */
+  theme?: "light" | "dark";
 }
 
 function ideExtensionsFor(language: string, runRef: { current: (() => void) | undefined }): Extension[] {
@@ -119,6 +121,7 @@ export const CodeEditor = memo(function CodeEditor({
   onRun,
   ideMode = false,
   autocomplete,
+  theme = "light",
 }: CodeEditorProps) {
   const runRef = useRef(onRun);
   runRef.current = onRun;
@@ -150,7 +153,7 @@ export const CodeEditor = memo(function CodeEditor({
     <CodeMirror
       value={value}
       height={height}
-      theme="light"
+      theme={theme}
       extensions={extensions}
       editable={!readOnly}
       onChange={onChange ? stableOnChange : undefined}

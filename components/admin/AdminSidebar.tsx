@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArticleIcon, AssistantIcon, CalendarIcon, ExamIcon, LabIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
+import { ArticleIcon, AssistantIcon, CalendarIcon, ExamIcon, ImageIcon, LabIcon, SlidesIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
 import { LogoutButton } from "@/components/admin/LogoutButton";
 import { useTerms } from "@/components/admin/TermProvider";
 
@@ -14,6 +14,8 @@ const TEACHER_NAV_ITEMS = [
   { href: "/admin/laboratories", label: "Laboratorios", icon: LabIcon, match: (p: string) => p.startsWith("/admin/laboratories") },
   { href: "/admin/terms", label: "Gestiones", icon: CalendarIcon, match: (p: string) => p.startsWith("/admin/terms") },
   { href: "/admin/articles", label: "Artículos", icon: ArticleIcon, match: (p: string) => p.startsWith("/admin/articles") },
+  { href: "/admin/slides", label: "Diapositivas", icon: SlidesIcon, match: (p: string) => p.startsWith("/admin/slides") },
+  { href: "/admin/media", label: "Imágenes", icon: ImageIcon, match: (p: string) => p.startsWith("/admin/media") },
   { href: "/admin/subjects", label: "Materias", icon: SubjectIcon, match: (p: string) => p.startsWith("/admin/subjects") },
   { href: "/admin/students", label: "Estudiantes", icon: StudentsIcon, match: (p: string) => p.startsWith("/admin/students") },
   { href: "/admin/assistants", label: "Ayudantes", icon: AssistantIcon, match: (p: string) => p.startsWith("/admin/assistants") },

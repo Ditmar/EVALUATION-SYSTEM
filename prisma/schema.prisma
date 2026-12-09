@@ -87,6 +87,11 @@ enum ArticleStatus {
   ARCHIVED
 }
 
+enum PresentationStatus {
+  DRAFT
+  PUBLISHED
+}
+
 enum CommentAuthorType {
   STUDENT
   STAFF
@@ -121,6 +126,8 @@ model User {
   subjectAccess   SubjectAssistantAccess[] @relation("AssistantAccess")
   articles        Article[]
   articleComments ArticleComment[]
+  presentations   Presentation[]
+  mediaAssets     MediaAsset[]
 
   @@map("users")
 }
@@ -746,4 +753,53 @@ model CodeRun {
   @@index([attemptId, questionId])
   @@index([submissionId, questionId])
   @@map("code_runs")
+}
+
+// Presentación de diapositivas escrita en Markdown (lib/slides/slides-spec.md).
+// `markdownSource` es la única fuente de verdad; title/description/tags/
+// slideCount son copias derivadas al guardar, para listar sin re-parsear.
+// Publicada = visible sin sesión en /slides/<slug>.
+model Presentation {
+  id             String             @id @default(cuid())
+  slug           String             @unique
+  title          String
+  description    String?
+  tags           String[]           @default([])
+  markdownSource String             @db.Text
+  slideCount     Int                @default(0)
+  status         PresentationStatus @default(DRAFT)
+  publishedAt    DateTime?
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([status])
+  @@map("presentations")
+}
+
+// Imagen de la biblioteca del docente, guardada en R2 y servida por el CDN.
+// Las diapositivas la referencian como `asset:<id>` (nunca por su URL), así
+// reemplazar el archivo actualiza todas las presentaciones que la usan: cada
+// reemplazo sube a una `storageKey` nueva y aleatoria (también rompe la caché
+// del CDN) y borra la anterior.
+model MediaAsset {
+  id         String   @id @default(cuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id])
+  name       String
+  alt        String   @default("")
+  storageKey String   @unique
+  mimeType   String
+  sizeBytes  Int
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@map("media_assets")
 }

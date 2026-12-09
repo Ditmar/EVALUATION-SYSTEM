@@ -37,7 +37,25 @@ function getMermaid() {
  * — like KaTeX — this only ever runs on trusted, teacher-authored article
  * content, never on student-facing free text.
  */
-export function MermaidDiagram({ code }: { code: string }) {
+export interface MermaidDiagramProps {
+  code: string;
+  /**
+   * Per-diagram config via mermaid's init directive (the global config stays
+   * "neutral"), e.g. `{ theme: "base", themeVariables: {...} }`. The author's
+   * own `%%{init}%%` line always wins.
+   */
+  init?: Record<string, unknown>;
+  /** Replaces the article spacing classes of the wrapper (slides size diagrams to their box). */
+  className?: string;
+}
+
+function withInit(code: string, init: MermaidDiagramProps["init"]): string {
+  if (!init || /%%\{\s*init/.test(code)) return code;
+  return `%%{init: ${JSON.stringify(init)}}%%\n${code}`;
+}
+
+export function MermaidDiagram({ code: rawCode, init, className }: MermaidDiagramProps) {
+  const code = withInit(rawCode, init);
   const rawId = useId().replace(/[:]/g, "-");
   const id = `mermaid-${rawId}`;
   const [svg, setSvg] = useState<string | null>(null);
@@ -70,7 +88,7 @@ export function MermaidDiagram({ code }: { code: string }) {
 
   if (error) {
     return (
-      <div className="my-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <div className={`${className ?? "my-6"} rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700`}>
         <p className="font-medium">Error en el diagrama Mermaid:</p>
         <pre className="mt-1 whitespace-pre-wrap font-mono text-xs">{error}</pre>
       </div>
@@ -78,8 +96,8 @@ export function MermaidDiagram({ code }: { code: string }) {
   }
 
   if (!svg) {
-    return <div className="my-6 h-24 animate-pulse rounded-lg bg-slate-100" aria-label="Renderizando diagrama..." />;
+    return <div className={`${className ?? "my-6 h-24"} animate-pulse rounded-lg bg-slate-100/40`} aria-label="Renderizando diagrama..." />;
   }
 
-  return <div className="my-6 flex justify-center overflow-x-auto" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div className={className ?? "my-6 flex justify-center overflow-x-auto"} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

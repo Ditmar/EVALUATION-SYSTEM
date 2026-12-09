@@ -77,3 +77,127 @@ h1, h2, h3 {
     border-radius: 9999px;
   }
 }
+
+/* ===========================================================================
+   Slides engine (components/slides/*). Every slide is laid out on a fixed
+   canvas (1280×720 for 16:9) and scaled with a CSS transform, so sizes here
+   are real pixels on that canvas. Themes are CSS variables: a dark {{panel}}
+   inside a light slide just re-declares them, and every nested element
+   (callouts, code, tables) follows the closest theme.
+   =========================================================================== */
+.slide-light {
+  --s-bg: #f4f7fb;
+  --s-fg: #0f172a;
+  --s-muted: #52607a;
+  --s-surface: #ffffff;
+  --s-border: #dfe6ef;
+  --s-subtle: #e6edf6;
+  --s-panel: #ffffff;
+  --s-success-bg: #dcfce7;
+  --s-success-fg: #15803d;
+  --s-danger-bg: #ffe4e6;
+  --s-danger-fg: #be123c;
+  --s-info-bg: #dbeafe;
+  --s-info-fg: #1d4ed8;
+  --s-warning-bg: #fef3c7;
+  --s-warning-fg: #b45309;
+  --s-neutral-bg: #e9eef5;
+  color: var(--s-fg);
+}
+.slide-dark {
+  --s-bg: #070f1d;
+  --s-fg: #f8fafc;
+  --s-muted: #93a3bb;
+  --s-surface: #0d1a2d;
+  --s-border: #1d2c43;
+  --s-subtle: #15253d;
+  --s-panel: #0c1a2e;
+  --s-success-bg: rgba(25, 211, 162, 0.16);
+  --s-success-fg: #3be3b4;
+  --s-danger-bg: rgba(244, 63, 94, 0.18);
+  --s-danger-fg: #ff6b86;
+  --s-info-bg: rgba(59, 130, 246, 0.18);
+  --s-info-fg: #7fb0ff;
+  --s-warning-bg: rgba(251, 179, 71, 0.16);
+  --s-warning-fg: #fcc56b;
+  --s-neutral-bg: #16283f;
+  color: var(--s-fg);
+}
+.slide-canvas {
+  background: var(--s-bg);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 28px;
+  line-height: 1.38;
+  -webkit-font-smoothing: antialiased;
+}
+.slide-display {
+  font-family: "Exo 2", "Segoe UI", "Inter", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.slide-prose strong {
+  font-weight: 700;
+  color: var(--s-strong, inherit);
+}
+.slide-prose em {
+  color: var(--s-muted);
+}
+.slide-prose a {
+  color: var(--s-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.slide-prose .katex {
+  font-size: 1.05em;
+}
+.slide-mermaid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.slide-mermaid svg {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+}
+.slide-code .cm-editor {
+  font-size: 20px;
+  background: transparent;
+}
+.slide-code .cm-editor.cm-focused {
+  outline: none;
+}
+.slide-code .cm-gutters {
+  background: transparent;
+  border-right: 1px solid var(--s-border);
+}
+.slide-code .cm-activeLine,
+.slide-code .cm-activeLineGutter {
+  background: transparent;
+}
+
+/* Print / PDF: one slide per page at its native size. */
+@media print {
+  .slide-print-hide {
+    display: none !important;
+  }
+  .slide-print-page {
+    break-after: page;
+    page-break-after: always;
+  }
+  body {
+    background: white !important;
+  }
+}
+
+/* Editor: highlight {{directives}} and --- separators in CodeMirror. */
+.cm-slide-directive {
+  color: #7c3aed;
+  font-weight: 600;
+}
+.cm-slide-separator {
+  background: linear-gradient(to right, rgb(34 211 238 / 0.18), transparent 70%);
+}
+.slide-code .cm-foldGutter {
+  display: none;
+}

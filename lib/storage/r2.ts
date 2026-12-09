@@ -113,6 +113,15 @@ export async function deleteObject(key: string): Promise<void> {
   }
 }
 
+/** Descarga un objeto desde el servidor (p. ej. para servirlo same-origin al editor de imágenes). */
+export async function getObject(key: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const url = await presignGetUrl(key, 120);
+  const res = await fetch(url, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`R2 GET falló (${res.status})`);
+  return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "application/octet-stream" };
+}
+
 /**
  * URL para que el navegador lea un objeto: la del CDN (R2_PUBLIC_URL) si está
  * configurado, si no una URL firmada de corta duración contra el bucket privado.

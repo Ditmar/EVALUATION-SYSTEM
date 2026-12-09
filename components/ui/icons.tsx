@@ -113,3 +113,23 @@ export function CalendarIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+export function SlidesIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5" />
+      <path d="M12 16v3.5M8.5 20h7" />
+      <path d="M7.5 8.5h6M7.5 11.5h4" />
+    </Icon>
+  );
+}
+
+export function ImageIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="9" cy="9.5" r="1.75" />
+      <path d="m4 17 4.5-4.5 3.5 3.5 3-3 5 5" />
+    </Icon>
+  );
+}
