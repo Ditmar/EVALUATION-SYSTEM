@@ -8,6 +8,7 @@ import { resolveImageUrl, safeHref } from "@/lib/media/asset-url";
 import { ACCENT_CYCLE } from "@/lib/slides/parse-presentation";
 import { ACCENT_HEX, mermaidInit } from "@/lib/slides/theme";
 import type { MdNode, SlideBlock, SlideTheme } from "@/lib/slides/types";
+import { ActivityBlock, LeaderboardBlock } from "./live/ActivityBlock";
 
 /**
  * Renders parsed slide blocks as real React elements — no
@@ -36,6 +37,8 @@ export function isGrower(block: SlideBlock): boolean {
     case "paragraph":
       return block.children.length === 1 && block.children[0].type === "image";
     case "cards":
+    case "activity":
+    case "leaderboard":
       return true;
     case "columns":
       return block.valign !== "top" || block.columns.some((c) => c.some(isGrower));
@@ -171,6 +174,12 @@ function BlockView({ block, ctx }: { block: SlideBlock; ctx: BlockCtx }): ReactN
 
     case "spacer":
       return <div className="shrink-0" style={{ height: block.size }} aria-hidden />;
+
+    case "activity":
+      return <ActivityBlock activity={block.activity} ctx={ctx} />;
+
+    case "leaderboard":
+      return <LeaderboardBlock top={block.top} />;
 
     default:
       return <MdBlock node={block} ctx={ctx} />;

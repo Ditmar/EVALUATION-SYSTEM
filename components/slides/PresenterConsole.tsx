@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { slideSize } from "@/lib/slides/theme";
 import { SlideCanvas } from "./SlideCanvas";
 import { SlideFrame } from "./SlideFrame";
@@ -20,10 +20,33 @@ function formatElapsed(ms: number): string {
  * speaker notes and a timer. It drives the projector window (opened from
  * here) through the same BroadcastChannel, in both directions.
  */
-export function PresenterConsole({ markdown, syncId, projectorHref }: { markdown: string; syncId: string; projectorHref: string }) {
+export function PresenterConsole({
+  markdown,
+  syncId,
+  projectorHref,
+  controlled,
+  livePanel,
+}: {
+  markdown: string;
+  syncId: string;
+  projectorHref: string;
+  /** Live sessions: the server owns the current slide (see PresentationViewer). */
+  controlled?: { index: number; onNavigate: (index: number) => void };
+  /** Live controls and results, shown above the notes. */
+  livePanel?: ReactNode;
+}) {
   const deck = useDeck(markdown);
   const total = deck.slides.length;
-  const [index, setIndex] = useSlideSync(syncId, total);
+  const [syncIndex, setSyncIndex] = useSlideSync(controlled ? null : syncId, total);
+  const index = controlled ? Math.max(0, Math.min(total - 1, controlled.index)) : syncIndex;
+  const onNavigate = controlled?.onNavigate;
+  const setIndex = useCallback(
+    (next: number) => {
+      if (onNavigate) onNavigate(Math.max(0, Math.min(total - 1, next)));
+      else setSyncIndex(next);
+    },
+    [onNavigate, setSyncIndex, total]
+  );
   const [startedAt, setStartedAt] = useState<number>(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const { width, height } = slideSize(deck.frontmatter.aspect);
@@ -79,7 +102,8 @@ export function PresenterConsole({ markdown, syncId, projectorHref }: { markdown
         </div>
 
         <div className="flex min-h-0 flex-col gap-4">
-          <div>
+          {livePanel}
+          <div className={livePanel ? "hidden 2xl:block" : undefined}>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Siguiente</p>
             {upcoming ? (
               <SlideFrame width={width} height={height} className="rounded-lg opacity-90">

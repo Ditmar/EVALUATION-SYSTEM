@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { RateLimiter } from "@/lib/rate-limit";
 import { resolveRunFiles, resolveStdin, MAX_FILES_CEILING } from "./files";
+import { codeRunSemaphore } from "./concurrency";
 import { executeOnPiston, PistonUnavailableError } from "./piston-client";
 import type { IdeConfig, RunResult } from "./types";
 
@@ -29,44 +30,7 @@ function intEnv(name: string, fallback: number): number {
 /** Per attempt/submission — never per IP (a whole classroom shares one NAT). */
 const runRateLimiter = new RateLimiter(intEnv("CODE_RUN_RATE_PER_MIN", 10), 60_000);
 
-/**
- * In-memory concurrency gate for the whole app process — same single-
- * container assumption as `RateLimiter`. Piston has its own job queue, but
- * this keeps one busy classroom from piling up requests that would only
- * time out on our side anyway.
- */
-class Semaphore {
-  private active = 0;
-  private queue: Array<() => void> = [];
-  constructor(private readonly max: number) {}
-
-  async acquire(timeoutMs: number): Promise<boolean> {
-    if (this.active < this.max) {
-      this.active++;
-      return true;
-    }
-    return new Promise<boolean>((resolve) => {
-      const grant = () => {
-        clearTimeout(timer);
-        this.active++;
-        resolve(true);
-      };
-      const timer = setTimeout(() => {
-        this.queue = this.queue.filter((g) => g !== grant);
-        resolve(false);
-      }, timeoutMs);
-      this.queue.push(grant);
-    });
-  }
-
-  release(): void {
-    this.active--;
-    const next = this.queue.shift();
-    if (next) next();
-  }
-}
-
-const runSemaphore = new Semaphore(intEnv("CODE_RUN_MAX_CONCURRENCY", 4));
+const runSemaphore = codeRunSemaphore();
 
 export type RunOwner =
   | { context: "EXAM"; attemptId: string }

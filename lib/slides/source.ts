@@ -122,6 +122,43 @@ export function stripSpeakerNotes(rawSource: string): string {
   return out.join("\n");
 }
 
+/**
+ * Removes what students must never see from a presentation's Markdown before
+ * it reaches an anonymous browser: the correct options of every `{{quiz}}`
+ * (`- [x]` becomes `- [ ]`) and every `{{test ...}}` of a `{{challenge}}`
+ * (inputs and expected outputs). Speaker notes are removed separately by
+ * `stripSpeakerNotes`.
+ */
+export function stripInteractiveSecrets(rawSource: string): string {
+  const lines = normalizeNewlines(rawSource).split("\n");
+  const out: string[] = [];
+  const fences = new FenceTracker();
+  let inQuiz = false;
+  let inTest = false;
+  for (const line of lines) {
+    if (inTest) {
+      if (line.includes("}}")) inTest = false;
+      continue;
+    }
+    const inCode = fences.feed(line);
+    const trimmed = line.trim();
+    if (!inCode) {
+      if (/^\{\{\s*test\b/.test(trimmed)) {
+        if (!trimmed.includes("}}")) inTest = true;
+        continue;
+      }
+      if (/^\{\{\s*quiz\b/.test(trimmed)) inQuiz = true;
+      else if (/^\{\{\s*\/\s*quiz\s*\}\}$/.test(trimmed)) inQuiz = false;
+      else if (inQuiz) {
+        out.push(line.replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[[xX]\]/, "$1[ ]"));
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 export function isBlankChunk(chunk: SourceChunk): boolean {
   return chunk.lines.every((l) => !l.trim());
 }

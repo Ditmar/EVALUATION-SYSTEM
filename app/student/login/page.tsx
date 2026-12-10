@@ -13,13 +13,15 @@ export default function StudentLoginPage() {
   const [mode, setMode] = useState<Mode>("login");
 
   function handleSuccess() {
-    router.push("/student/laboratories");
+    // `?next=/live/123456` (sent by the live session page). Only same-site paths.
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/student/laboratories");
   }
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="mb-1 text-center text-2xl font-semibold text-slate-900">Laboratorios</h1>
-      <p className="mb-6 text-center text-sm text-slate-500">Ingresa con tu cuenta de estudiante para ver tus laboratorios.</p>
+      <h1 className="mb-1 text-center text-2xl font-semibold text-slate-900">Estudiantes</h1>
+      <p className="mb-6 text-center text-sm text-slate-500">Ingresa con tu cuenta de estudiante para ver tus laboratorios o unirte a una clase en vivo.</p>
 
       <Card>
         <div className="mb-4 flex gap-4 border-b border-slate-200 text-sm">

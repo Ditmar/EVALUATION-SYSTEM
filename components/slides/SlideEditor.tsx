@@ -359,6 +359,18 @@ export function SlideEditor({ initial }: { initial: SlideEditorInitial }) {
               Publicar
             </Button>
           )}
+          <Button
+            variant="secondary"
+            type="button"
+            className="px-3 py-1.5"
+            title="Sesión con encuestas, preguntas y retos de código: los estudiantes participan con su cuenta"
+            onClick={async () => {
+              await save();
+              router.push(`/admin/slides/${initial.id}/live`);
+            }}
+          >
+            <span className="mr-1 text-rose-500">●</span>En vivo
+          </Button>
           <Button type="button" className="px-3 py-1.5" onClick={() => openPresentation("present")}>
             ▶ Presentar
           </Button>

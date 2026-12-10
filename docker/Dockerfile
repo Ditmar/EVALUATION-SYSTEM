@@ -33,6 +33,11 @@ RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/next.config.mjs ./next.config.mjs
+# Custom server (Next.js + Socket.IO for live presentations): `npm run start`
+# runs `tsx server.ts --prod`, which imports lib/ through the tsconfig paths.
+COPY --from=builder /app/server.ts ./server.ts
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/lib ./lib
 
 COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh

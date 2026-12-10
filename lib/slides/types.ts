@@ -6,6 +6,8 @@
  * presentation Markdown. The renderer only ever sees these typed nodes.
  */
 
+import type { IdeConfig } from "@/lib/code-runner/types";
+
 export const SLIDE_THEMES = ["light", "dark"] as const;
 export type SlideTheme = (typeof SLIDE_THEMES)[number];
 
@@ -80,6 +82,61 @@ export interface StatItem {
   label: MdNode[];
 }
 
+// ---------------------------------------------------------------------------
+// Interactive activities (live sessions)
+// ---------------------------------------------------------------------------
+
+export const ACTIVITY_KINDS = ["poll", "quiz", "open", "challenge"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export interface ChallengeTest {
+  input: string;
+  output: string;
+  /** Hidden tests are graded but their input/expected output never reach students. */
+  hidden: boolean;
+}
+
+interface ActivityBase {
+  /** Stable id inside the deck (`id="..."` or `slide-<n>`): the key of the activity in a live session. */
+  key: string;
+  /** Question text (any Markdown/components) shown above the answer UI. */
+  prompt: SlideBlock[];
+  /** Countdown in seconds; null = the presenter closes it by hand. */
+  time: number | null;
+  /** Maximum points a student can earn (participation points for poll/open). */
+  points: number;
+}
+
+export interface PollActivity extends ActivityBase {
+  kind: "poll";
+  options: MdNode[][];
+  multiple: boolean;
+}
+
+export interface QuizActivity extends ActivityBase {
+  kind: "quiz";
+  options: MdNode[][];
+  /** Indexes of the correct options. Empty in the audience copy (never sent to students before closing). */
+  correct: number[];
+  multiple: boolean;
+}
+
+export interface OpenActivity extends ActivityBase {
+  kind: "open";
+  display: "cloud" | "list";
+  maxLength: number;
+}
+
+export interface ChallengeActivity extends ActivityBase {
+  kind: "challenge";
+  ide: IdeConfig;
+  /** In the audience copy only the visible tests remain; `testCount` keeps the real total. */
+  tests: ChallengeTest[];
+  testCount: number;
+}
+
+export type ActivityDef = PollActivity | QuizActivity | OpenActivity | ChallengeActivity;
+
 /** A block on a slide: plain Markdown, or one of the `{{...}}` layout components. */
 export type SlideBlock =
   | MdNode
@@ -90,7 +147,9 @@ export type SlideBlock =
   | { type: "panel"; tone: PanelTone; color: AccentColor; align: "left" | "center"; children: SlideBlock[] }
   | { type: "callout"; tone: CalloutTone; children: SlideBlock[] }
   | { type: "figure"; src: string; alt: string; caption: string | null; fit: "contain" | "cover"; width: string | null; height: string | null }
-  | { type: "spacer"; size: number };
+  | { type: "spacer"; size: number }
+  | { type: "activity"; activity: ActivityDef }
+  | { type: "leaderboard"; top: number };
 
 export interface Slide {
   /** 0-based position among rendered slides. */

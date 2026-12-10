@@ -2,6 +2,8 @@ import matter from "gray-matter";
 import { normalizeTags } from "@/lib/tags";
 import { tokenizeChunk, type ChunkToken, type ContainerDirective, type DirectiveIssue, type SelfDirective } from "./directives";
 import { parseMarkdownBlocks, plainText, type MdConvertIssue } from "./mdast";
+import { normalizeIdeConfig } from "@/lib/code-runner/ide-config";
+import { normalizeIdeLanguage } from "@/lib/code-runner/languages";
 import { slideChunks, splitSource, type SourceChunk } from "./source";
 import {
   ACCENT_COLORS,
@@ -11,7 +13,9 @@ import {
   SLIDE_LAYOUTS,
   SLIDE_THEMES,
   type AccentColor,
+  type ActivityDef,
   type CalloutTone,
+  type ChallengeTest,
   type CardItem,
   type MdNode,
   type PanelTone,
@@ -181,6 +185,8 @@ interface SlideCtx {
   accent: AccentColor;
   eyebrowCount: number;
   issues: DirectiveIssue[];
+  /** Interactive activities found so far on this slide (max one). */
+  activityCount: number;
 }
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
@@ -194,6 +200,12 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   panel: ["tone", "color", "align"],
   callout: ["tone"],
   notes: [],
+  poll: ["id", "time", "points", "multiple"],
+  quiz: ["id", "time", "points"],
+  open: ["id", "time", "points", "display", "max-length"],
+  challenge: ["id", "time", "points", "language", "entry", "height"],
+  test: ["input", "output", "hidden"],
+  leaderboard: ["top"],
 };
 
 function checkAttrs(name: string, attrs: Record<string, string>, line: number, ctx: SlideCtx) {
@@ -327,6 +339,14 @@ function convertTree(nodes: TreeNode[], ctx: SlideCtx, parent: ContainerDirectiv
           out.push({ type: "spacer", size: Number.isFinite(size) ? Math.max(0, Math.min(400, size)) : 32 });
           break;
         }
+        case "test":
+          ctx.issues.push({ message: "{{test}} solo puede usarse dentro de {{challenge}}.", line: node.line });
+          break;
+        case "leaderboard": {
+          const top = intAttr(node.attrs.top, 10, 1, 30, "top de {{leaderboard}}", node.line, ctx);
+          out.push({ type: "leaderboard", top });
+          break;
+        }
       }
       continue;
     }
@@ -361,10 +381,186 @@ function convertTree(nodes: TreeNode[], ctx: SlideCtx, parent: ContainerDirectiv
           children: convertTree(node.children, ctx, "callout"),
         });
         break;
+      case "poll":
+      case "quiz":
+      case "open":
+      case "challenge": {
+        if (parent && ACTIVITY_DIRECTIVES.includes(parent)) {
+          ctx.issues.push({ message: `{{${node.name}}} no puede ir dentro de otra actividad.`, line: node.line });
+          break;
+        }
+        ctx.activityCount++;
+        if (ctx.activityCount > 1) {
+          ctx.issues.push({ message: "Solo puede haber una actividad interactiva ({{poll}}, {{quiz}}, {{open}} o {{challenge}}) por diapositiva.", line: node.line });
+          break;
+        }
+        const activity = convertActivity(node, ctx);
+        if (activity) out.push({ type: "activity", activity });
+        break;
+      }
     }
   }
 
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Interactive activities
+// ---------------------------------------------------------------------------
+
+const ACTIVITY_DIRECTIVES: readonly string[] = ["poll", "quiz", "open", "challenge"];
+const ACTIVITY_KEY = /^[a-z0-9][a-z0-9_-]{0,47}$/i;
+export const MAX_ACTIVITY_OPTIONS = 8;
+export const MAX_CHALLENGE_TESTS = 10;
+
+function intAttr(value: string | undefined, fallback: number, min: number, max: number, label: string, line: number, ctx: SlideCtx): number {
+  if (value === undefined || value.trim() === "") return fallback;
+  const n = Number(value.trim());
+  if (Number.isInteger(n) && n >= min && n <= max) return n;
+  ctx.issues.push({ message: `${label} inválido: "${value}". Debe ser un entero entre ${min} y ${max}.`, line });
+  return fallback;
+}
+
+/** `\n`, `\t` and `\\` escapes in `{{test}}` attributes — a directive value is a single line. */
+export function unescapeTestValue(value: string): string {
+  return value.replace(/\\(n|t|\\)/g, (_, c: string) => (c === "n" ? "\n" : c === "t" ? "\t" : "\\"));
+}
+
+/** The last list among the blocks: its items are the options; everything else is the question. */
+function splitOptions(blocks: SlideBlock[]): { prompt: SlideBlock[]; items: Extract<MdNode, { type: "listItem" }>[] } {
+  let at = -1;
+  blocks.forEach((b, i) => {
+    if (b.type === "list") at = i;
+  });
+  if (at === -1) return { prompt: blocks, items: [] };
+  const list = blocks[at] as Extract<MdNode, { type: "list" }>;
+  const items = list.children.filter((c): c is Extract<MdNode, { type: "listItem" }> => c.type === "listItem");
+  return { prompt: blocks.filter((_, i) => i !== at), items };
+}
+
+function optionInline(item: Extract<MdNode, { type: "listItem" }>): MdNode[] {
+  const para = item.children.find((c) => c.type === "paragraph");
+  return para && para.type === "paragraph" ? para.children : [];
+}
+
+function convertActivity(node: Extract<TreeNode, { kind: "container" }>, ctx: SlideCtx): ActivityDef | null {
+  const name = node.name as ActivityDef["kind"];
+  const line = node.line;
+  let key = `slide-${ctx.slideNumber}`;
+  if (node.attrs.id !== undefined) {
+    if (ACTIVITY_KEY.test(node.attrs.id)) key = node.attrs.id;
+    else ctx.issues.push({ message: `id="${node.attrs.id}" inválido: usa letras, números, "-" o "_" (máx. 48).`, line });
+  }
+  const time = node.attrs.time !== undefined ? intAttr(node.attrs.time, 30, 5, 3600, `time de {{${name}}}`, line, ctx) : null;
+  const defaultPoints = name === "quiz" || name === "challenge" ? 100 : 10;
+  const points = intAttr(node.attrs.points, defaultPoints, 0, 10000, `points de {{${name}}}`, line, ctx);
+
+  if (name === "challenge") return convertChallenge(node, ctx, { key, time, points });
+
+  const blocks = convertTree(node.children, ctx, name);
+
+  if (name === "open") {
+    return {
+      kind: "open",
+      key,
+      time,
+      points,
+      prompt: blocks,
+      display: enumAttr(node.attrs.display, ["cloud", "list"] as const, "cloud", "display de {{open}}", line, ctx),
+      maxLength: intAttr(node.attrs["max-length"], 40, 1, 280, "max-length de {{open}}", line, ctx),
+    };
+  }
+
+  const { prompt, items } = splitOptions(blocks);
+  if (items.length < 2) {
+    ctx.issues.push({ message: `{{${name}}} necesita una lista con al menos 2 opciones (- Opción).`, line });
+  } else if (items.length > MAX_ACTIVITY_OPTIONS) {
+    ctx.issues.push({ message: `{{${name}}} admite como máximo ${MAX_ACTIVITY_OPTIONS} opciones.`, line });
+  }
+  const options = items.slice(0, MAX_ACTIVITY_OPTIONS).map(optionInline);
+
+  if (name === "poll") {
+    return { kind: "poll", key, time, points, prompt, options, multiple: node.attrs.multiple === "true" };
+  }
+
+  const correct = items.slice(0, MAX_ACTIVITY_OPTIONS).flatMap((item, i) => (item.checked === true ? [i] : []));
+  if (items.length >= 2 && correct.length === 0) {
+    ctx.issues.push({ message: "{{quiz}} necesita al menos una respuesta correcta marcada con - [x].", line });
+  }
+  return { kind: "quiz", key, time, points, prompt, options, correct, multiple: correct.length > 1 };
+}
+
+function convertChallenge(
+  node: Extract<TreeNode, { kind: "container" }>,
+  ctx: SlideCtx,
+  base: { key: string; time: number | null; points: number }
+): ActivityDef | null {
+  const line = node.line;
+  const language = normalizeIdeLanguage(node.attrs.language);
+  if (!language) {
+    ctx.issues.push({ message: `{{challenge}} requiere language="python", "java" o "typescript".`, line });
+    return null;
+  }
+
+  const tests: ChallengeTest[] = [];
+  const rest: TreeNode[] = [];
+  for (const child of node.children) {
+    if (child.kind === "self" && child.name === "test") {
+      checkAttrs("test", child.attrs, child.line, ctx);
+      if (child.attrs.output === undefined) {
+        ctx.issues.push({ message: '{{test}} requiere output="..." (la salida esperada; usa \\n para saltos de línea).', line: child.line });
+        continue;
+      }
+      tests.push({
+        input: unescapeTestValue(child.attrs.input ?? ""),
+        output: unescapeTestValue(child.attrs.output),
+        hidden: child.attrs.hidden === "true",
+      });
+    } else {
+      rest.push(child);
+    }
+  }
+  if (tests.length === 0) ctx.issues.push({ message: '{{challenge}} necesita al menos un {{test input="..." output="..."}}.', line });
+  if (tests.length > MAX_CHALLENGE_TESTS) ctx.issues.push({ message: `{{challenge}} admite como máximo ${MAX_CHALLENGE_TESTS} pruebas.`, line });
+
+  // Code fences in the challenge's language are the starter files; any other block is the statement.
+  const blocks = convertTree(rest, ctx, "challenge");
+  const files: { name: string; content: string }[] = [];
+  const prompt: SlideBlock[] = [];
+  for (const block of blocks) {
+    if (block.type === "code" && block.lang && normalizeIdeLanguage(block.lang) === language) {
+      files.push({ name: block.title ?? "", content: block.value });
+    } else {
+      prompt.push(block);
+    }
+  }
+
+  const entry = node.attrs.entry?.trim() || files[0]?.name || defaultEntryFor(language);
+  if (files.slice(1).some((f) => !f.name)) {
+    ctx.issues.push({ message: '{{challenge}} con varios archivos: cada bloque de código (salvo el primero) necesita title="Archivo.ext".', line });
+  }
+  const starter = files.map((f, i) => ({ name: f.name || (i === 0 ? entry : ""), content: f.content })).filter((f) => f.name);
+  const height = intAttr(node.attrs.height, 300, 160, 1200, "height de {{challenge}}", line, ctx);
+  const result = normalizeIdeConfig(base.key, {
+    language,
+    mode: starter.length > 1 ? "multi" : "single",
+    entry,
+    files: starter,
+    allowNewFiles: false,
+    stdinEditable: true,
+    run: true,
+    height,
+  });
+  if (!result.ok) {
+    for (const e of result.errors) ctx.issues.push({ message: e, line });
+    return null;
+  }
+
+  return { kind: "challenge", ...base, prompt, ide: result.config, tests: tests.slice(0, MAX_CHALLENGE_TESTS), testCount: Math.min(tests.length, MAX_CHALLENGE_TESTS) };
+}
+
+function defaultEntryFor(language: "python" | "java" | "typescript"): string {
+  return language === "python" ? "main.py" : language === "java" ? "Main.java" : "main.ts";
 }
 
 function convertColumns(node: Extract<TreeNode, { kind: "container" }>, ctx: SlideCtx): SlideBlock {
@@ -492,7 +688,7 @@ function parseSlide(chunk: SourceChunk, index: number, fm: PresentationFrontmatt
 
   const attrs = slideDirective?.attrs ?? {};
   const dLine = slideDirective?.line ?? chunk.startLine;
-  const ctx: SlideCtx = { slideNumber, accent: fm.accent, eyebrowCount: 0, issues };
+  const ctx: SlideCtx = { slideNumber, accent: fm.accent, eyebrowCount: 0, issues, activityCount: 0 };
   if (slideDirective) checkAttrs("slide", attrs, dLine, ctx);
 
   const layout = enumAttr<SlideLayout>(attrs.layout, SLIDE_LAYOUTS, "default", "layout", dLine, ctx);
@@ -570,7 +766,40 @@ export function parsePresentation(source: string): PresentationParseResult {
   }
 
   const slides = chunks.map((chunk, i) => parseSlide(chunk, i, frontmatter, errors));
+
+  const seen = new Map<string, number>();
+  slides.forEach((slide, i) => {
+    const activity = findActivity(slide.body);
+    if (!activity) return;
+    const first = seen.get(activity.key);
+    if (first !== undefined) {
+      errors.push({ message: `El id "${activity.key}" ya se usa en la diapositiva ${first + 1}: cada actividad necesita un id único.`, slide: i + 1, line: slide.startLine });
+    } else {
+      seen.set(activity.key, i);
+    }
+  });
+
   return { deck: { frontmatter, slides }, errors };
+}
+
+/** The interactive activity of a slide, wherever it sits (top level, columns, panel...). */
+export function findActivity(blocks: SlideBlock[]): ActivityDef | null {
+  for (const block of blocks) {
+    if (block.type === "activity") return block.activity;
+    const nested =
+      block.type === "columns"
+        ? block.columns.flat()
+        : block.type === "panel" || block.type === "callout"
+          ? block.children
+          : block.type === "cards"
+            ? block.cards.flatMap((c) => c.body)
+            : null;
+    if (nested) {
+      const found = findActivity(nested);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 
 /** Every `asset:<id>` referenced anywhere in a source — used to report where a library image is used. */

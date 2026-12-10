@@ -128,6 +128,7 @@ model User {
   articleComments ArticleComment[]
   presentations   Presentation[]
   mediaAssets     MediaAsset[]
+  liveSessions    LiveSession[]
 
   @@map("users")
 }
@@ -170,6 +171,7 @@ model AcademicTerm {
   enrollments  Enrollment[]
   exams        Exam[]
   laboratories Laboratory[]
+  liveSessions LiveSession[]
 
   @@unique([createdById, year, period])
   @@index([createdById])
@@ -188,6 +190,7 @@ model Subject {
   enrollments     Enrollment[]
   laboratories    Laboratory[]
   assistantAccess SubjectAssistantAccess[]
+  liveSessions    LiveSession[]
 
   @@unique([createdById, name])
   @@index([createdById])
@@ -212,6 +215,8 @@ model Student {
   examAttempts          ExamAttempt[]
   laboratorySubmissions LaboratorySubmission[]
   articleComments       ArticleComment[]
+  liveParticipations    LiveParticipant[]
+  liveResponses         LiveResponse[]
 
   @@map("students")
 }
@@ -773,6 +778,8 @@ model Presentation {
   authorId String
   author   User   @relation(fields: [authorId], references: [id])
 
+  liveSessions LiveSession[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -802,4 +809,102 @@ model MediaAsset {
 
   @@index([ownerId, createdAt])
   @@map("media_assets")
+}
+
+enum LiveSessionStatus {
+  ACTIVE
+  ENDED
+}
+
+enum LiveActivityStatus {
+  OPEN
+  CLOSED
+}
+
+// Sesión en vivo de una presentación: el docente proyecta y los estudiantes se
+// unen con su cuenta usando `code` (6 dígitos, único solo entre las sesiones
+// ACTIVE). Guarda una copia del Markdown al iniciar para que editar la
+// presentación durante la clase no cambie las actividades en curso.
+model LiveSession {
+  id               String            @id @default(cuid())
+  code             String
+  presentationId   String
+  presentation     Presentation      @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  hostId           String
+  host             User              @relation(fields: [hostId], references: [id])
+  // Opcional: restringe el ingreso a los inscritos en la materia/gestión y
+  // permite listar ausentes en el reporte de asistencia.
+  subjectId        String?
+  subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  termId           String?
+  term             AcademicTerm?     @relation(fields: [termId], references: [id], onDelete: SetNull)
+  title            String
+  markdownSnapshot String            @db.Text
+  status           LiveSessionStatus @default(ACTIVE)
+  currentSlide     Int               @default(0)
+  startedAt        DateTime          @default(now())
+  endedAt          DateTime?
+
+  participants LiveParticipant[]
+  activities   LiveActivity[]
+
+  @@index([code, status])
+  @@index([presentationId])
+  @@index([hostId])
+  @@map("live_sessions")
+}
+
+// Asistencia: un estudiante que se unió a la sesión con su cuenta.
+model LiveParticipant {
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  joinedAt   DateTime    @default(now())
+  lastSeenAt DateTime    @default(now())
+
+  @@unique([sessionId, studentId])
+  @@map("live_participants")
+}
+
+// Una actividad interactiva ({{poll}}, {{quiz}}, {{open}}, {{challenge}})
+// abierta durante una sesión. `key` es el id de la actividad en el Markdown.
+model LiveActivity {
+  id         String             @id @default(cuid())
+  sessionId  String
+  session    LiveSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  key        String
+  kind       String
+  slideIndex Int
+  status     LiveActivityStatus @default(OPEN)
+  openedAt   DateTime           @default(now())
+  closesAt   DateTime?
+  closedAt   DateTime?
+
+  responses LiveResponse[]
+
+  @@unique([sessionId, key])
+  @@map("live_activities")
+}
+
+// Respuesta de un estudiante a una actividad (una por estudiante; en los
+// retos de código se guarda el mejor envío).
+model LiveResponse {
+  id         String       @id @default(cuid())
+  activityId String
+  activity   LiveActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  value      Json
+  isCorrect  Boolean?
+  points     Int          @default(0)
+  responseMs Int?
+  attempts   Int          @default(1)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([activityId, studentId])
+  @@index([studentId])
+  @@map("live_responses")
 }

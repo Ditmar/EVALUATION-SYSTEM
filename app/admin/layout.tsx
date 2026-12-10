@@ -11,8 +11,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isLoginPage = pathname === "/admin/login";
-  // Projector, presenter console and PDF layout use the whole window, without the sidebar.
-  const isBarePage = /^\/admin\/slides\/[^/]+\/(present|print)$/.test(pathname);
+  // Projector, presenter console (also live sessions) and PDF layout use the whole window, without the sidebar.
+  const isBarePage = /^\/admin\/slides\/[^/]+\/(present|print)$/.test(pathname) || /^\/admin\/slides\/live\/[^/]+$/.test(pathname);
 
   if (isLoginPage || isBarePage) {
     return <ToastProvider>{children}</ToastProvider>;

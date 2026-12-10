@@ -9,9 +9,9 @@ import { FenceTracker, type SourceChunk } from "./source";
  */
 
 /** Directives that wrap content and need a matching `{{/name}}`. */
-export const CONTAINER_DIRECTIVES = ["columns", "cards", "stats", "panel", "callout", "notes"] as const;
+export const CONTAINER_DIRECTIVES = ["columns", "cards", "stats", "panel", "callout", "notes", "poll", "quiz", "open", "challenge"] as const;
 /** Directives that stand alone. */
-export const SELF_DIRECTIVES = ["slide", "col", "image", "spacer"] as const;
+export const SELF_DIRECTIVES = ["slide", "col", "image", "spacer", "test", "leaderboard"] as const;
 
 export type ContainerDirective = (typeof CONTAINER_DIRECTIVES)[number];
 export type SelfDirective = (typeof SELF_DIRECTIVES)[number];

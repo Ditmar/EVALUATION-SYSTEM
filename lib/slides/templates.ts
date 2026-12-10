@@ -54,7 +54,7 @@ export interface BlockTemplate {
   id: string;
   label: string;
   description: string;
-  group: "Diapositivas" | "Componentes" | "Contenido" | "Diagramas";
+  group: "Diapositivas" | "Interactivas" | "Componentes" | "Contenido" | "Diagramas";
   /** Markdown inserted at the cursor; whole-slide templates start with a `---` separator. */
   text: string;
   /** True for templates that are a whole slide (offered in the "Nueva diapositiva" menu). */
@@ -155,6 +155,55 @@ export const BLOCK_TEMPLATES: BlockTemplate[] = [
     slide: true,
     text: `${sep}{{slide kicker="REGLAS"}}\n# ${CURSOR_MARK}Título\n\n{{columns valign="center"}}\n{{panel tone="dark"}}\n###### PRINCIPIO {cyan}\n### Una idea clave en una frase.\n{{/panel}}\n{{col}}\n###### CONDICIONES {purple}\n- [x] Condición cumplida\n- [x] Otra condición\n- [ ] Algo que no se permite\n{{/columns}}\n`,
   },
+
+  // --- Interactive (live sessions) ----------------------------------------
+  {
+    id: "quiz-slide",
+    label: "Pregunta con respuesta correcta",
+    description: "Quiz con cronómetro y puntos por rapidez",
+    group: "Interactivas",
+    slide: true,
+    text: `${sep}{{slide kicker="PREGUNTA"}}\n# ${CURSOR_MARK}¿Cuál es la complejidad de la búsqueda binaria?\n\n{{quiz id="busqueda-binaria" time="20" points="100"}}\n- [ ] O(n)\n- [x] O(log n)\n- [ ] O(n log n)\n- [ ] O(1)\n{{/quiz}}\n`,
+  },
+  {
+    id: "poll-slide",
+    label: "Encuesta",
+    description: "Votación en vivo, sin respuesta correcta",
+    group: "Interactivas",
+    slide: true,
+    text: `${sep}{{slide kicker="ENCUESTA"}}\n# ${CURSOR_MARK}¿Qué lenguaje usas más?\n\n{{poll id="lenguaje" time="30"}}\n- Python\n- Java\n- TypeScript\n- Otro\n{{/poll}}\n`,
+  },
+  {
+    id: "open-slide",
+    label: "Nube de palabras",
+    description: "Respuestas abiertas cortas",
+    group: "Interactivas",
+    slide: true,
+    text: `${sep}{{slide kicker="LLUVIA DE IDEAS"}}\n# ${CURSOR_MARK}Una palabra que asocies a «arquitectura limpia»\n\n{{open id="ideas" time="45" display="cloud" max-length="30"}}\n{{/open}}\n`,
+  },
+  {
+    id: "challenge-slide",
+    label: "Reto de código",
+    description: "IDE + pruebas automáticas con Piston",
+    group: "Interactivas",
+    slide: true,
+    text:
+      `${sep}{{slide kicker="RETO"}}\n# ${CURSOR_MARK}Suma de dos números\n\n{{challenge id="suma" language="python" time="300" points="100"}}\nLee dos enteros de una línea y muestra su suma.\n\n` +
+      "```python title=\"main.py\"\na, b = map(int, input().split())\n# tu código aquí\n```\n\n" +
+      `{{test input="2 3" output="5"}}\n{{test input="10 -4" output="6"}}\n{{test input="0 0" output="0" hidden}}\n{{/challenge}}\n`,
+  },
+  {
+    id: "leaderboard-slide",
+    label: "Ranking",
+    description: "Puntos acumulados de la sesión",
+    group: "Interactivas",
+    slide: true,
+    text: `${sep}{{slide kicker="RANKING" theme="dark"}}\n# ${CURSOR_MARK}¿Quién va ganando?\n\n{{leaderboard top="10"}}\n`,
+  },
+  { id: "quiz", label: "Pregunta (quiz)", description: "- [x] marca la correcta", group: "Interactivas", text: `{{quiz time="20"}}\n${CURSOR_MARK}Pregunta\n- [x] Correcta\n- [ ] Incorrecta\n{{/quiz}}\n` },
+  { id: "poll", label: "Encuesta", description: "{{poll}} con opciones", group: "Interactivas", text: `{{poll time="30"}}\n- ${CURSOR_MARK}Opción A\n- Opción B\n{{/poll}}\n` },
+  { id: "open", label: "Respuesta abierta", description: "Nube de palabras o lista", group: "Interactivas", text: `{{open time="45" display="cloud"}}\n${CURSOR_MARK}\n{{/open}}\n` },
+  { id: "leaderboard", label: "Ranking", description: "{{leaderboard}}", group: "Interactivas", text: `{{leaderboard top="10"}}\n${CURSOR_MARK}` },
 
   // --- Components ---------------------------------------------------------
   { id: "columns", label: "Columnas", description: "{{columns}} … {{col}} …", group: "Componentes", text: `{{columns}}\n${CURSOR_MARK}Columna izquierda\n{{col}}\nColumna derecha\n{{/columns}}\n` },

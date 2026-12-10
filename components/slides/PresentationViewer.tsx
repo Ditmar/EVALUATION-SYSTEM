@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parsePresentation } from "@/lib/slides/parse-presentation";
 import { slideSize } from "@/lib/slides/theme";
 import type { PresentationDeck } from "@/lib/slides/types";
@@ -113,12 +113,30 @@ export interface PresentationViewerProps {
   exitHref?: string;
   presenterHref?: string;
   printHref?: string;
+  /**
+   * Live sessions: the server owns the current slide. `controlled.index`
+   * replaces the BroadcastChannel sync and navigation goes to `onNavigate`.
+   */
+  controlled?: { index: number; onNavigate: (index: number) => void };
+  /** Extra keyboard shortcuts; return true when handled. */
+  onKey?: (e: KeyboardEvent) => boolean;
+  /** Rendered above the slide (live controls, join screen). */
+  overlay?: ReactNode;
 }
 
-export function PresentationViewer({ markdown, syncId, allowNotes = false, exitHref, presenterHref, printHref }: PresentationViewerProps) {
+export function PresentationViewer({ markdown, syncId, allowNotes = false, exitHref, presenterHref, printHref, controlled, onKey, overlay }: PresentationViewerProps) {
   const deck = useDeck(markdown);
   const total = deck.slides.length;
-  const [index, setIndex] = useSlideSync(syncId ?? null, total);
+  const [syncIndex, setSyncIndex] = useSlideSync(controlled ? null : syncId ?? null, total);
+  const index = controlled ? Math.max(0, Math.min(total - 1, controlled.index)) : syncIndex;
+  const onNavigate = controlled?.onNavigate;
+  const setIndex = useCallback(
+    (next: number) => {
+      if (onNavigate) onNavigate(Math.max(0, Math.min(total - 1, next)));
+      else setSyncIndex(next);
+    },
+    [onNavigate, setSyncIndex, total]
+  );
   const [overview, setOverview] = useState(false);
   const [notes, setNotes] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -135,6 +153,7 @@ export function PresentationViewer({ markdown, syncId, allowNotes = false, exitH
     first: () => setIndex(0),
     last: () => setIndex(total - 1),
     extra: (e) => {
+      if (onKey?.(e)) return true;
       const key = e.key.toLowerCase();
       if (key === "f") toggleFullscreen();
       else if (key === "o" || key === "g") setOverview((v) => !v);
@@ -185,7 +204,7 @@ export function PresentationViewer({ markdown, syncId, allowNotes = false, exitH
       <div
         className="absolute inset-0"
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("a, button")) return;
+          if ((e.target as HTMLElement).closest("a, button, [data-live-control]")) return;
           const x = e.clientX / window.innerWidth;
           (x < 0.3 ? prev : next)();
         }}
@@ -196,6 +215,8 @@ export function PresentationViewer({ markdown, syncId, allowNotes = false, exitH
           </SlideFrame>
         )}
       </div>
+
+      {overlay}
 
       {notes && slide && (
         <div className="absolute inset-x-0 bottom-0 z-20 max-h-[40vh] overflow-y-auto border-t border-white/10 bg-slate-950/95 px-8 py-5 text-lg text-slate-200">

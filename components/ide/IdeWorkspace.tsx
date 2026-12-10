@@ -12,7 +12,7 @@ const EMIT_DEBOUNCE_MS = 300;
 const CLIENT_RUN_TIMEOUT_MS = 30_000;
 const LANGUAGE_LABEL: Record<IdeConfig["language"], string> = { python: "Python", java: "Java", typescript: "TypeScript" };
 
-type EditableFile = { name: string; content: string };
+export type EditableFile = { name: string; content: string };
 
 export interface IdeWorkspaceProps {
   config: IdeConfig;
@@ -29,6 +29,11 @@ export interface IdeWorkspaceProps {
   allowRunWhenDisabled?: boolean;
   /** e.g. `studentFetch` in laboratories (refreshes the 15-min student session on 401). */
   fetcher?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  /**
+   * Alternative to `runEndpoint`: runs the files itself (live sessions run
+   * over the Socket.IO connection). Rejects with a user-facing message.
+   */
+  runner?: (input: { files: EditableFile[]; stdin: string }) => Promise<RunResult>;
 }
 
 function starterEditable(config: IdeConfig): EditableFile[] {
@@ -54,6 +59,7 @@ export function IdeWorkspace({
   initialRunsUsed,
   allowRunWhenDisabled,
   fetcher = fetch,
+  runner,
 }: IdeWorkspaceProps) {
   const readonlyFiles = config.starterFiles.filter((f) => f.readonly);
   const external: EditableFile[] = value?.files?.length ? value.files : starterEditable(config);
@@ -138,15 +144,28 @@ export function IdeWorkspace({
   }, [storageKey]);
 
   // ----- run -----
-  const canRun = Boolean(runEndpoint) && config.runEnabled && (!disabled || allowRunWhenDisabled);
+  const canRun = Boolean(runEndpoint || runner) && config.runEnabled && (!disabled || allowRunWhenDisabled);
   const limitReached = config.runLimit !== undefined && runsUsed >= config.runLimit && !allowRunWhenDisabled;
 
   const run = useCallback(async () => {
-    if (!runEndpoint || running) return;
+    if ((!runEndpoint && !runner) || running) return;
     flush();
     setRunning(true);
     setRunError(null);
     setConsoleTab("output");
+    if (runner) {
+      try {
+        setResult(await runner({ files: filesRef.current, stdin: stdinRef.current }));
+        setRunsUsed((n) => n + 1);
+      } catch (e) {
+        setResult(null);
+        setRunError((e as Error).message || "No se pudo ejecutar.");
+      } finally {
+        setRunning(false);
+      }
+      return;
+    }
+    if (!runEndpoint) return;
     try {
       const res = await fetcher(runEndpoint, {
         method: "POST",
@@ -179,7 +198,7 @@ export function IdeWorkspace({
     } finally {
       setRunning(false);
     }
-  }, [runEndpoint, runBody, running, flush, storageKey, fetcher]);
+  }, [runEndpoint, runBody, running, flush, storageKey, fetcher, runner]);
 
   // ----- file management (mode="multi" + allowNewFiles) -----
   const canManageFiles = config.mode === "multi" && config.allowNewFiles && !disabled;
