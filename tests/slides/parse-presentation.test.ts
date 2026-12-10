@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectAssetIds, parsePresentation } from "@/lib/slides/parse-presentation";
+import { collectAssetIds, findActivity, parsePresentation } from "@/lib/slides/parse-presentation";
 import { deleteSlide, duplicateSlide, getSlideTexts, insertSlide, moveSlide, setSlideAttributes, slideIndexAtLine } from "@/lib/slides/edit-ops";
 import { splitSource } from "@/lib/slides/source";
 
@@ -196,14 +196,19 @@ describe("frontmatter and diff helpers", () => {
 
 describe("bundled decks", () => {
   it("match the example files and parse without errors", async () => {
-    const { GUIDE_DECK, SEMINAR_EXAMPLE } = await import("@/lib/slides/examples");
+    const { GUIDE_DECK, INTERACTIVE_EXAMPLE, SEMINAR_EXAMPLE } = await import("@/lib/slides/examples");
     // Normalized: git may check the .md files out with CRLF on Windows.
     const read = (f: string) => readFileSync(path.resolve(__dirname, "../../examples", f), "utf8").replace(/\r\n/g, "\n");
     expect(SEMINAR_EXAMPLE).toBe(read("slides-seminario-sample.md"));
+    expect(INTERACTIVE_EXAMPLE).toBe(read("slides-clase-interactiva.md"));
     expect(GUIDE_DECK).toBe(read("slides-guia.md"));
     const guide = parsePresentation(GUIDE_DECK);
     expect(guide.errors).toEqual([]);
     expect(guide.deck.slides.length).toBeGreaterThan(8);
+    const interactive = parsePresentation(INTERACTIVE_EXAMPLE);
+    expect(interactive.errors).toEqual([]);
+    const kinds = new Set(interactive.deck.slides.map((s) => findActivity(s.body)?.kind).filter(Boolean));
+    expect([...kinds].sort()).toEqual(["challenge", "open", "poll", "quiz"]);
   });
 });
 

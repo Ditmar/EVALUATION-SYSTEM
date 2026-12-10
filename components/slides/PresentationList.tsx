@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parsePresentation } from "@/lib/slides/parse-presentation";
-import { SEMINAR_EXAMPLE } from "@/lib/slides/examples";
+import { INTERACTIVE_EXAMPLE, SEMINAR_EXAMPLE } from "@/lib/slides/examples";
 import { slideSize } from "@/lib/slides/theme";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -91,6 +91,15 @@ export function PresentationList() {
           </Button>
           <Button variant="secondary" type="button" onClick={() => create(SEMINAR_EXAMPLE)} disabled={creating}>
             Crear desde ejemplo
+          </Button>
+          <Button
+            variant="secondary"
+            type="button"
+            onClick={() => create(INTERACTIVE_EXAMPLE)}
+            disabled={creating}
+            title="Clase con encuesta, preguntas con puntos, nube de palabras, retos de código y ranking"
+          >
+            Ejemplo interactivo
           </Button>
           <Button type="button" onClick={() => create()} disabled={creating}>
             {creating ? "Creando..." : "+ Nueva presentación"}

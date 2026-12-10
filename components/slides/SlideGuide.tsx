@@ -19,6 +19,8 @@ const SHORTCUTS: Array<[string, string]> = [
   ["O", "Vista general"],
   ["N", "Notas (solo docente)"],
   ["P", "Vista de presentador (otra ventana, sincronizada)"],
+  ["J", "En vivo: QR y código para unirse"],
+  ["S", "En vivo: iniciar / cerrar la actividad"],
 ];
 
 /** Every guide slide next to the exact Markdown that produced it. */
@@ -82,7 +84,44 @@ export function SlideGuide() {
           <p className="text-xs leading-relaxed text-slate-600">
             {"{{slide}} {{columns}}…{{col}}…{{/columns}} {{cards}} {{stats}} {{panel}} {{callout}} {{image}} {{spacer}} {{notes}}"} · ###### ETIQUETA {"{color}"} · - [x] / - [ ] · ```mermaid · $LaTeX$
           </p>
+          <h2 className="mb-2 mt-4 font-semibold text-slate-900">Interactivas (en vivo)</h2>
+          <p className="text-xs leading-relaxed text-slate-600">
+            {'{{quiz}} {{poll}} {{open}} {{challenge}}…{{test input="…" output="…"}}…{{/challenge}} {{leaderboard}}'} · atributos id, time, points
+          </p>
         </div>
+      </section>
+
+      <section className="card space-y-3 p-5 text-sm text-slate-700">
+        <h2 className="font-semibold text-slate-900">Clases en vivo: cómo funcionan</h2>
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>
+            Agrega actividades con el menú <b>/</b> (grupo «Interactivas») o copiando las diapositivas de abajo. Hay una por diapositiva; el <code>id</code> debe ser
+            único.
+          </li>
+          <li>
+            En el editor pulsa <b>● En vivo</b> → <b>Iniciar sesión en vivo</b>. Puedes limitarla a los inscritos de una materia: el reporte listará también a los
+            ausentes.
+          </li>
+          <li>
+            Se abre la proyección y quedas en la vista de presentador. En la proyección, <kbd className="rounded border px-1">J</kbd> muestra el QR y el código de 6
+            dígitos; los estudiantes entran a <b>/live</b> con su cuenta (sin cuenta no pueden participar). Al unirse queda registrada su asistencia.
+          </li>
+          <li>
+            En cada diapositiva interactiva, <kbd className="rounded border px-1">S</kbd> o <b>▶ Iniciar</b> abre la actividad con su cronómetro. Al acabar el tiempo
+            (o con <b>■ Cerrar</b>) se muestran los resultados y el ranking de <b>puntos obtenidos</b>; cada estudiante ve sus puntos y su puesto.
+          </li>
+          <li>
+            Puntos: <b>quiz</b> 50–100% según la rapidez si acierta (una sola respuesta); <b>poll</b> y <b>open</b> dan puntos por participar; <b>challenge</b> es
+            proporcional a las pruebas aprobadas (cuenta el mejor envío). <code>{"{{leaderboard}}"}</code> muestra el acumulado.
+          </li>
+          <li>
+            Al final, <b>Terminar sesión</b>. En <b>Asistencia y resultados</b> están la asistencia y los puntos por actividad, exportables a CSV.
+          </li>
+        </ol>
+        <p className="text-xs text-slate-500">
+          Las respuestas correctas y las pruebas ocultas nunca se envían al navegador de los estudiantes. Para una clase completa de ejemplo usa «Ejemplo
+          interactivo» en la lista de presentaciones.
+        </p>
       </section>
 
       {deck.slides.map((slide, i) => (
