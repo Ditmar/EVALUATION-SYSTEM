@@ -16,7 +16,7 @@ export interface SlideEditorHooks {
 
 // --- "/" block menu -----------------------------------------------------------
 
-const GROUP_RANK: Record<BlockTemplate["group"], number> = { Diapositivas: 0, Componentes: 1, Contenido: 2, Diagramas: 3 };
+const GROUP_RANK: Record<BlockTemplate["group"], number> = { Diapositivas: 0, Interactivas: 1, Componentes: 2, Contenido: 3, Diagramas: 4 };
 
 /** True when the previous non-blank line is a slide separator or the frontmatter close (so a new slide needs no extra `---`). */
 function atSlideStart(view: EditorView, lineNumber: number): boolean {
