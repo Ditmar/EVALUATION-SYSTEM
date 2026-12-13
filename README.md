@@ -88,6 +88,16 @@ npm run piston:install      # Python 3.12, Java 15, TypeScript 5.0
 - Cómo escribir preguntas `ide` y el bloque `{{files}}`: [`lib/laboratory/laboratory-spec.md`](lib/laboratory/laboratory-spec.md); ejemplo en [`examples/laboratory-ide-sample.md`](examples/laboratory-ide-sample.md).
 - Despliegue en Railway (Piston no puede correr ahí, va en un VPS): [`docs/deploy/railway-piston.md`](docs/deploy/railway-piston.md).
 
+## Conector de IA (MCP)
+
+Cada docente puede conectar Claude, ChatGPT u otra IA compatible con MCP desde
+**Panel → Conectar IA** para que le ayude a crear exámenes, laboratorios,
+diapositivas y artículos en su cuenta. La IA crea borradores; publicar requiere
+un permiso aparte. Con otro permiso puede revisar las entregas, sin nombre, CI ni
+correo, y sugerir puntajes que el docente acepta o corrige. En producción hay que
+definir `APP_URL` con la dirección pública (`https`). Detalles en
+[`docs/specs/mcp-connector.md`](docs/specs/mcp-connector.md).
+
 ## Comandos útiles
 
 | Comando | Descripción |

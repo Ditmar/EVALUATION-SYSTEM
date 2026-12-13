@@ -35,9 +35,12 @@ interface Props {
   aiEvaluations: AiEvaluationRecord[];
   onEvaluated: (evaluation: AiEvaluationRecord) => void;
   onUseScore: (score: number) => void;
+  onUseFeedback: (feedback: string) => void;
+  /** Pregunta con evaluator="ai". Si no, solo se muestran las sugerencias de la IA que conectó el docente. */
+  canEvaluate: boolean;
 }
 
-export function LaboratoryAiSuggestion({ labId, submissionId, questionId, maxPoints, aiEvaluations, onEvaluated, onUseScore }: Props) {
+export function LaboratoryAiSuggestion({ labId, submissionId, questionId, maxPoints, aiEvaluations, onEvaluated, onUseScore, onUseFeedback, canEvaluate }: Props) {
   const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,9 +70,11 @@ export function LaboratoryAiSuggestion({ labId, submissionId, questionId, maxPoi
     <div className="rounded-lg border border-brand-100 bg-brand-50 p-3">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-brand-800">Evaluación con IA (sugerencia, no definitiva)</p>
-        <Button variant="secondary" onClick={handleEvaluate} disabled={evaluating}>
-          {evaluating ? "Evaluando..." : "Evaluar con IA"}
-        </Button>
+        {canEvaluate && (
+          <Button variant="secondary" onClick={handleEvaluate} disabled={evaluating}>
+            {evaluating ? "Evaluando..." : "Evaluar con IA"}
+          </Button>
+        )}
       </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {aiEvaluations.length > 0 && (
@@ -86,8 +91,19 @@ export function LaboratoryAiSuggestion({ labId, submissionId, questionId, maxPoi
                 <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => onUseScore(ev.suggestedScore)}>
                   Usar este puntaje
                 </button>
+                <button
+                  type="button"
+                  className="text-xs text-brand-600 hover:underline"
+                  onClick={() => {
+                    onUseScore(ev.suggestedScore);
+                    onUseFeedback(ev.feedback);
+                  }}
+                >
+                  Usar puntaje y comentario
+                </button>
+                <span className="text-xs text-slate-500">{ev.model}</span>
               </div>
-              <p className="text-slate-700">{ev.feedback}</p>
+              <p className="whitespace-pre-wrap text-slate-700">{ev.feedback}</p>
               {ev.evidence && ev.evidence.length > 0 && (
                 <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
                   {ev.evidence.map((item, i) => (

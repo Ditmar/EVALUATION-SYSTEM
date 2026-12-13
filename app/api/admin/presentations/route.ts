@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireTeacher } from "@/lib/media/server";
 import { starterPresentation } from "@/lib/slides/templates";
-import { MAX_PRESENTATION_CHARS, derivePresentationFields, uniqueSlug } from "@/lib/slides/server";
+import { MAX_PRESENTATION_CHARS } from "@/lib/slides/server";
+import { createPresentation } from "@/lib/content/presentations";
 
 export async function GET(request: NextRequest) {
   const auth = await requireTeacher(request);
@@ -44,16 +45,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
 
   const markdownSource = parsed.data.markdownSource?.trim() ? parsed.data.markdownSource : starterPresentation(parsed.data.title || "Nueva presentación");
-  const { fields } = derivePresentationFields(markdownSource);
-
-  const presentation = await prisma.presentation.create({
-    data: {
-      ...fields,
-      slug: await uniqueSlug(fields.title),
-      markdownSource,
-      authorId: auth.session.userId,
-    },
-  });
+  const { presentation } = await createPresentation(auth.session.userId, markdownSource);
 
   return NextResponse.json({ presentation }, { status: 201 });
 }

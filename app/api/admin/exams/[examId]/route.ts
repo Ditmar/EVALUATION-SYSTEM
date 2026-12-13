@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { ScreenCaptureIntervalSchema } from "@/lib/validation/exam-schema";
+import { examPublicationData } from "@/lib/content/exams";
 import { termLabel } from "@/lib/terms";
 import { TagsSchema } from "@/lib/tags";
 
@@ -71,11 +72,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { examId
   const exam = await prisma.exam.update({
     where: { id: params.examId },
     data: {
-      ...(isPublished !== undefined && {
-        isPublished,
-        publishedAt: isPublished ? existing.publishedAt ?? new Date() : existing.publishedAt,
-        closedAt: !isPublished ? new Date() : null,
-      }),
+      ...(isPublished !== undefined && examPublicationData(existing, isPublished)),
       ...(accessMode !== undefined && { accessMode }),
       ...(requireScreenCapture !== undefined && { requireScreenCapture }),
       ...(screenCaptureIntervalMinutes !== undefined && { screenCaptureIntervalMinutes }),

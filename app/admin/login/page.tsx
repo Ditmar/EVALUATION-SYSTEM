@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
@@ -31,7 +32,8 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push("/admin");
+      // p. ej. /oauth/authorize, cuando una IA pidió conectarse sin sesión iniciada.
+      router.push(safeNextPath(new URLSearchParams(window.location.search).get("next"), "/admin"));
       router.refresh();
     } finally {
       setLoading(false);

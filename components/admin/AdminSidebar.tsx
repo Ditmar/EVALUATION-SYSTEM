@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArticleIcon, AssistantIcon, CalendarIcon, ExamIcon, ImageIcon, LabIcon, SlidesIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
+import { ArticleIcon, AssistantIcon, CalendarIcon, ConnectorIcon, ExamIcon, ImageIcon, LabIcon, SlidesIcon, StudentsIcon, SubjectIcon } from "@/components/ui/icons";
 import { LogoutButton } from "@/components/admin/LogoutButton";
 import { useTerms } from "@/components/admin/TermProvider";
 
@@ -19,6 +19,7 @@ const TEACHER_NAV_ITEMS = [
   { href: "/admin/subjects", label: "Materias", icon: SubjectIcon, match: (p: string) => p.startsWith("/admin/subjects") },
   { href: "/admin/students", label: "Estudiantes", icon: StudentsIcon, match: (p: string) => p.startsWith("/admin/students") },
   { href: "/admin/assistants", label: "Ayudantes", icon: AssistantIcon, match: (p: string) => p.startsWith("/admin/assistants") },
+  { href: "/admin/connectors", label: "Conectar IA", icon: ConnectorIcon, match: (p: string) => p.startsWith("/admin/connectors") },
 ];
 
 // An ASSISTANT only ever reviews/grades laboratory submissions — everything

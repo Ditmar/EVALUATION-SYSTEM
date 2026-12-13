@@ -4,7 +4,8 @@ import type { LaboratoryStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminSession, requireLaboratoryAccess } from "@/lib/auth/require-admin";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
-import { resolveLaboratoryRepositorySnapshots, syncLaboratoryRepositories } from "@/lib/laboratory/repository-sync";
+import { contentErrorResponse } from "@/lib/content/errors";
+import { setLaboratoryStatus, updateLaboratoryMarkdown } from "@/lib/content/laboratories";
 import { termLabel } from "@/lib/terms";
 import { TagsSchema } from "@/lib/tags";
 
@@ -70,63 +71,17 @@ export async function PATCH(request: NextRequest, { params }: { params: { labId:
     return NextResponse.json({ laboratory });
   }
 
-  if ("status" in parsedBody.data) {
-    const nextStatus = parsedBody.data.status.toUpperCase() as LaboratoryStatus;
-    const laboratory = await prisma.laboratory.update({
-      where: { id: existing.id },
-      data: { status: nextStatus },
-    });
-
-    // Every (re-)publish is a fresh reproducibility checkpoint — the base
-    // repository's HEAD is re-resolved even if `{{repository}}` itself
-    // didn't change, so grading stays stable even if the branch moves later.
-    if (nextStatus === "PUBLISHED") {
-      try {
-        await resolveLaboratoryRepositorySnapshots(laboratory.id);
-      } catch (error) {
-        return NextResponse.json(
-          { error: `El laboratorio se publicó, pero no se pudo congelar el repositorio base: ${(error as Error).message}` },
-          { status: 502 }
-        );
-      }
+  try {
+    if ("status" in parsedBody.data) {
+      const laboratory = await setLaboratoryStatus(existing.id, parsedBody.data.status.toUpperCase() as LaboratoryStatus);
+      return NextResponse.json({ laboratory });
     }
 
-    return NextResponse.json({ laboratory });
+    const { laboratory, warnings } = await updateLaboratoryMarkdown(existing, parsedBody.data.markdownSource);
+    return NextResponse.json({ laboratory, warnings });
+  } catch (error) {
+    return contentErrorResponse(error);
   }
-
-  const parsed = parseLaboratory(parsedBody.data.markdownSource);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: "El Markdown del laboratorio no es válido.", issues: parsed.errors }, { status: 400 });
-  }
-
-  if (parsed.laboratory.metadata.id !== existing.slug) {
-    return NextResponse.json(
-      { error: `El "id" del frontmatter no puede cambiar ("${existing.slug}" → "${parsed.laboratory.metadata.id}"). Crea un nuevo laboratorio si necesitas otro id.` },
-      { status: 400 }
-    );
-  }
-
-  const totalPoints = parsed.laboratory.questions.reduce((sum, q) => sum + q.points, 0);
-
-  const laboratory = await prisma.laboratory.update({
-    where: { id: existing.id },
-    data: {
-      markdownSource: parsedBody.data.markdownSource,
-      title: parsed.laboratory.metadata.title,
-      version: existing.version + 1,
-      totalPoints,
-      durationMinutes: parsed.laboratory.metadata.duration,
-    },
-  });
-
-  // Keeps LaboratoryRepository rows in sync with the markdown's current
-  // {{repository}} blocks — nulls a resource's frozen `commitSha` if its
-  // url/branch just changed, even on an already-published lab (this route
-  // doesn't otherwise gate on status), forcing an explicit republish before
-  // new GitHub submissions can be accepted against it.
-  await syncLaboratoryRepositories(laboratory.id, parsed.laboratory.repositories);
-
-  return NextResponse.json({ laboratory, warnings: parsed.warnings });
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { labId: string } }) {
