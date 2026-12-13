@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
-import { resolveLaboratoryRepositorySnapshots, syncLaboratoryRepositories } from "@/lib/laboratory/repository-sync";
+import { contentErrorResponse } from "@/lib/content/errors";
+import { createLaboratory } from "@/lib/content/laboratories";
 import { requireOwnedTerm, termIdFromQuery } from "@/lib/terms-server";
 import { termLabel } from "@/lib/terms";
 
@@ -88,74 +89,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Datos inválidos.", issues: parsedBody.error.issues }, { status: 400 });
   }
 
-  const parsed = parseLaboratory(parsedBody.data.markdownSource);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: "El Markdown del laboratorio no es válido.", issues: parsed.errors }, { status: 400 });
-  }
-
-  const subject = await prisma.subject.findFirst({
-    where: { id: parsedBody.data.subjectId, createdById: auth.session.userId },
-  });
-  if (!subject) {
-    return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
-  }
-
   const owned = await requireOwnedTerm(auth.session.userId, parsedBody.data.termId, { requireOpen: true });
   if ("response" in owned) return owned.response;
 
-  const totalPoints = parsed.laboratory.questions.reduce((sum, q) => sum + q.points, 0);
-
   try {
-    const laboratory = await prisma.laboratory.create({
-      data: {
-        slug: parsed.laboratory.metadata.id,
-        title: parsed.laboratory.metadata.title,
-        markdownSource: parsedBody.data.markdownSource,
-        version: parsed.laboratory.metadata.version,
-        totalPoints,
-        durationMinutes: parsed.laboratory.metadata.duration,
-        status: parsed.laboratory.metadata.status.toUpperCase() as "DRAFT" | "PUBLISHED" | "ARCHIVED",
-        subjectId: subject.id,
-        termId: owned.term.id,
-        createdById: auth.session.userId,
-      },
+    const created = await createLaboratory(auth.session.userId, {
+      markdownSource: parsedBody.data.markdownSource,
+      subjectId: parsedBody.data.subjectId,
+      term: owned.term,
     });
-
-    await syncLaboratoryRepositories(laboratory.id, parsed.laboratory.repositories);
-    if (laboratory.status === "PUBLISHED") {
-      try {
-        await resolveLaboratoryRepositorySnapshots(laboratory.id);
-      } catch (error) {
-        return NextResponse.json(
-          { error: `El laboratorio se guardó, pero no se pudo congelar el repositorio base: ${(error as Error).message}` },
-          { status: 502 }
-        );
-      }
-    }
-
-    return NextResponse.json(
-      {
-        laboratory,
-        summary: {
-          questionCount: parsed.laboratory.questions.length,
-          totalPoints,
-          automaticCount: parsed.laboratory.questions.filter((q) => q.evaluator === "automatic").length,
-          manualCount: parsed.laboratory.questions.filter((q) => q.evaluator === "manual").length,
-          aiCount: parsed.laboratory.questions.filter((q) => q.evaluator === "ai").length,
-        },
-        warnings: parsed.warnings,
-      },
-      { status: 201 }
-    );
+    return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json(
-        {
-          error: `Ya existe un laboratorio con id "${parsed.laboratory.metadata.id}" en la gestión ${termLabel(owned.term)}. Cambia el "id" del frontmatter.`,
-        },
-        { status: 409 }
-      );
-    }
-    throw error;
+    return contentErrorResponse(error);
   }
 }

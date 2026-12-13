@@ -2,6 +2,15 @@ import { prisma } from "@/lib/db";
 import { computeTotalScore } from "@/lib/grading/totals";
 import type { AttemptStatus } from "@prisma/client";
 
+/** Lazy expiration: any IN_PROGRESS attempt of the exam past its deadline gets finalized here. */
+export async function finalizeOverdueAttempts(examId: string): Promise<void> {
+  const overdue = await prisma.examAttempt.findMany({
+    where: { examId, status: "IN_PROGRESS", expiresAt: { lte: new Date() } },
+    select: { id: true },
+  });
+  for (const attempt of overdue) await finalizeAttempt(attempt.id, "EXPIRED");
+}
+
 /**
  * Finalizes an attempt (SUBMITTED, EXPIRED, or LOCKED): aggregates whatever
  * answers exist into totals and stamps submittedAt. Shared by the student

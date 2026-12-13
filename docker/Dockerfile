@@ -38,6 +38,8 @@ COPY --from=builder /app/next.config.mjs ./next.config.mjs
 COPY --from=builder /app/server.ts ./server.ts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/lib ./lib
+# Ejemplos que el conector de IA entrega como guía (lib/mcp/guides.ts).
+COPY --from=builder /app/examples ./examples
 
 COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh

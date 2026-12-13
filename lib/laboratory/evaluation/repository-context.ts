@@ -25,18 +25,19 @@ function isExcludedPath(filename: string): boolean {
  * answer" — this is the only artifact `lib/ai/*` ever sees; it has no idea
  * this text came from GitHub. Noise paths (node_modules, build output,
  * lockfiles) are excluded and the total patch volume is capped so a large
- * PR can't blow the model's context budget.
+ * PR can't blow the model's context budget. `anonymous` drops everything that
+ * leads back to the student: GitHub account, branch, PR number and commits.
  */
-export function formatDiffForPrompt(diff: RepositoryDiff, repo: RepositoryInfo): string {
+export function formatDiffForPrompt(diff: RepositoryDiff, repo: RepositoryInfo, { anonymous = false }: { anonymous?: boolean } = {}): string {
   const relevantFiles = diff.files.filter((f) => !isExcludedPath(f.filename));
   const withPatch = relevantFiles.slice(0, MAX_FILES_WITH_PATCH);
   const omittedCount = relevantFiles.length - withPatch.length;
 
   const header = [
     `Repositorio base: ${repo.baseOwner}/${repo.baseRepo} (rama ${repo.baseBranch})`,
-    `Pull Request #${repo.pullRequestNumber}: ${repo.headOwner}/${repo.headRepo} (rama ${repo.headBranch})`,
+    ...(anonymous ? [] : [`Pull Request #${repo.pullRequestNumber}: ${repo.headOwner}/${repo.headRepo} (rama ${repo.headBranch})`]),
     `Commits: ${repo.commitsCount} | Archivos modificados: ${diff.files.length}`,
-    `Cambios evaluados: ${diff.baseSha} → ${diff.headSha}`,
+    ...(anonymous ? [] : [`Cambios evaluados: ${diff.baseSha} → ${diff.headSha}`]),
   ].join("\n");
 
   const sections = withPatch.map((file) => {

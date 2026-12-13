@@ -140,19 +140,22 @@ export function CodeAnswerGrader({
         </details>
       )}
 
-      {enableAiEvaluation && (
+      {/* También sin evaluación con IA: la IA que conectó el docente (lib/mcp/review.ts) pudo dejar sugerencias. */}
+      {(enableAiEvaluation || aiEvaluations.length > 0) && (
         <div className="rounded-lg border border-brand-100 bg-brand-50 p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-brand-800">Evaluación con IA (sugerencia, no definitiva)</p>
-            <Button variant="secondary" onClick={handleAiEvaluate} disabled={evaluating || !answerId}>
-              {evaluating ? "Evaluando..." : "Evaluar con IA"}
-            </Button>
+            {enableAiEvaluation && (
+              <Button variant="secondary" onClick={handleAiEvaluate} disabled={evaluating || !answerId}>
+                {evaluating ? "Evaluando..." : "Evaluar con IA"}
+              </Button>
+            )}
           </div>
           {aiEvaluations.length > 0 && (
             <ul className="mt-3 space-y-2">
               {aiEvaluations.map((ev) => (
                 <li key={ev.id} className="rounded bg-white p-2 text-sm">
-                  <div className="mb-1 flex items-center gap-2">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
                     <Badge tone="blue">Sugerido: {ev.suggestedScore}/{maxPoints}</Badge>
                     <button
                       type="button"
@@ -161,8 +164,19 @@ export function CodeAnswerGrader({
                     >
                       Usar este puntaje
                     </button>
+                    <button
+                      type="button"
+                      className="text-xs text-brand-600 hover:underline"
+                      onClick={() => {
+                        setScore(String(ev.suggestedScore));
+                        setComment(ev.feedback);
+                      }}
+                    >
+                      Usar puntaje y comentario
+                    </button>
+                    <span className="text-xs text-slate-500">{ev.model}</span>
                   </div>
-                  <p className="text-slate-700">{ev.feedback}</p>
+                  <p className="whitespace-pre-wrap text-slate-700">{ev.feedback}</p>
                 </li>
               ))}
             </ul>

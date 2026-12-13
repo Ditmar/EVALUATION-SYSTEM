@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import type { ArticleStatus } from "@prisma/client";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import { parseArticle } from "@/lib/blog/parse-article";
+import { contentErrorResponse } from "@/lib/content/errors";
+import { setArticleStatus, updateArticle } from "@/lib/content/articles";
 
 async function findOwnArticle(articleId: string, userId: string) {
   return prisma.article.findFirst({ where: { id: articleId, authorId: userId } });
@@ -51,43 +50,14 @@ export async function PATCH(request: NextRequest, { params }: { params: { articl
     return NextResponse.json({ error: "Artículo no encontrado." }, { status: 404 });
   }
 
-  if ("status" in parsedBody.data) {
-    const nextStatus = parsedBody.data.status as ArticleStatus;
-    const article = await prisma.article.update({
-      where: { id: existing.id },
-      data: {
-        status: nextStatus,
-        // Only stamped the first time it goes live — a republish after
-        // unpublishing/archiving keeps its original `publishedAt`.
-        publishedAt: nextStatus === "PUBLISHED" && !existing.publishedAt ? new Date() : existing.publishedAt,
-      },
-    });
-    return NextResponse.json({ article });
-  }
-
-  const parsed = parseArticle(parsedBody.data.markdownSource);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: "El Markdown del artículo no es válido.", issues: parsed.errors }, { status: 400 });
-  }
-
   try {
-    const article = await prisma.article.update({
-      where: { id: existing.id },
-      data: {
-        slug: parsedBody.data.slug,
-        title: parsed.article.frontmatter.title,
-        excerpt: parsed.article.frontmatter.excerpt,
-        tags: parsed.article.frontmatter.tags,
-        markdownSource: parsedBody.data.markdownSource,
-        readingTimeMinutes: parsed.article.readingTimeMinutes,
-      },
-    });
+    const article =
+      "status" in parsedBody.data
+        ? await setArticleStatus(existing, parsedBody.data.status)
+        : await updateArticle(existing.id, parsedBody.data.markdownSource, parsedBody.data.slug);
     return NextResponse.json({ article });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: `Ya existe un artículo con el slug "${parsedBody.data.slug}".` }, { status: 409 });
-    }
-    throw error;
+    return contentErrorResponse(error);
   }
 }
 

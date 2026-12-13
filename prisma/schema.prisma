@@ -129,6 +129,8 @@ model User {
   presentations   Presentation[]
   mediaAssets     MediaAsset[]
   liveSessions    LiveSession[]
+  mcpConnections  McpConnection[]
+  mcpAuthCodes    McpAuthCode[]
 
   @@map("users")
 }
@@ -907,4 +909,88 @@ model LiveResponse {
   @@unique([activityId, studentId])
   @@index([studentId])
   @@map("live_responses")
+}
+
+// --- Conector de IA (MCP), ver docs/specs/mcp-connector.md ------------------
+
+enum McpTokenKind {
+  ACCESS
+  REFRESH
+  // Token que el docente crea en el panel para clientes sin OAuth.
+  PERSONAL
+}
+
+// Aplicación de IA registrada por OAuth (RFC 7591). `name` lo declara la propia
+// aplicación: no prueba su identidad, por eso el consentimiento muestra el
+// dominio de `redirectUris`.
+model McpClient {
+  id           String   @id @default(cuid())
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  connections McpConnection[]
+  authCodes   McpAuthCode[]
+
+  @@index([createdAt])
+  @@map("mcp_clients")
+}
+
+// Conexión de un docente con una IA: todo lo que esa IA hace, lo hace como
+// `user` y solo sobre su contenido. Desconectar = borrar la fila (sus tokens
+// caen en cascada y dejan de servir en la siguiente petición).
+model McpConnection {
+  id         String     @id @default(cuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // null en las conexiones por token personal.
+  clientId   String?
+  client     McpClient? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name       String
+  scopes     String[]
+  createdAt  DateTime   @default(now())
+  lastUsedAt DateTime?
+
+  tokens McpToken[]
+
+  @@index([userId])
+  @@index([clientId])
+  @@map("mcp_connections")
+}
+
+// Solo se guarda el SHA-256 del token, nunca el token.
+model McpToken {
+  id           String        @id @default(cuid())
+  connectionId String
+  connection   McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  kind         McpTokenKind
+  tokenHash    String        @unique
+  expiresAt    DateTime
+  // REFRESH: cuándo se canjeó por uno nuevo (cada uno sirve una vez).
+  rotatedAt    DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([connectionId])
+  @@map("mcp_tokens")
+}
+
+// Código de autorización de un solo uso (PKCE S256 obligatorio).
+model McpAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  client        McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  codeChallenge String
+  scopes        String[]
+  expiresAt     DateTime
+  usedAt        DateTime?
+  // Conexión creada con este código: si alguien lo reutiliza, se revoca.
+  connectionId  String?
+  createdAt     DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@map("mcp_auth_codes")
 }

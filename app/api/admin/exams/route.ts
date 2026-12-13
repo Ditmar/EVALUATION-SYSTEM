@@ -2,11 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import type { Prisma } from "@prisma/client";
-import { ExamImportSchema, ideConfigInputOf } from "@/lib/validation/exam-schema";
-import { normalizeIdeConfig } from "@/lib/code-runner/ide-config";
-import type { IdeConfig } from "@/lib/code-runner/types";
-import { generatePublicToken } from "@/lib/tokens";
+import { contentErrorResponse } from "@/lib/content/errors";
+import { createExam, parseExamImport } from "@/lib/content/exams";
 import { requireOwnedTerm, termIdFromQuery } from "@/lib/terms-server";
 import { termLabel } from "@/lib/terms";
 
@@ -69,84 +66,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "El cuerpo debe ser un JSON válido." }, { status: 400 });
   }
 
-  const parsed = ExamImportSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "El JSON del examen no es válido.", issues: parsed.error.issues }, { status: 400 });
-  }
+  try {
+    const examInput = parseExamImport(body);
 
-  const access = ExamAccessSchema.safeParse(body);
-  if (!access.success) {
-    return NextResponse.json(
-      { error: "Selecciona una materia y un modo de acceso válidos.", issues: access.error.issues },
-      { status: 400 }
-    );
-  }
+    const access = ExamAccessSchema.safeParse(body);
+    if (!access.success) {
+      return NextResponse.json(
+        { error: "Selecciona una materia y un modo de acceso válidos.", issues: access.error.issues },
+        { status: 400 }
+      );
+    }
 
-  const subject = await prisma.subject.findFirst({
-    where: { id: access.data.subjectId, createdById: auth.session.userId },
-  });
-  if (!subject) {
-    return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
-  }
+    const owned = await requireOwnedTerm(auth.session.userId, access.data.termId, { requireOpen: true });
+    if ("response" in owned) return owned.response;
 
-  const owned = await requireOwnedTerm(auth.session.userId, access.data.termId, { requireOpen: true });
-  if ("response" in owned) return owned.response;
-
-  const { metadata, settings, questions } = parsed.data;
-
-  // Already validated by the schema's superRefine; normalized again here to get the stored shape.
-  const ideConfigs = new Map<string, IdeConfig>();
-  for (const q of questions) {
-    if (q.type !== "ide") continue;
-    const result = normalizeIdeConfig(q.id, ideConfigInputOf(q));
-    if (!result.ok) return NextResponse.json({ error: result.errors.join(" ") }, { status: 400 });
-    ideConfigs.set(q.id, result.config);
-  }
-
-  const exam = await prisma.exam.create({
-    data: {
-      title: metadata.title,
-      career: metadata.career,
-      // La gestión elegida en el panel manda sobre el texto libre del JSON.
-      academicTerm: termLabel(owned.term),
-      subject: metadata.subject,
-      subjectId: subject.id,
-      termId: owned.term.id,
+    const exam = await createExam(auth.session.userId, examInput, {
+      subjectId: access.data.subjectId,
+      term: owned.term,
       accessMode: access.data.accessMode,
-      examDate: new Date(`${metadata.examDate}T00:00:00.000Z`),
-      durationMinutes: metadata.durationMinutes,
-      instructions: metadata.instructions,
-      evaluationType: metadata.evaluationType,
-      maxPenalties: settings.maxPenalties,
-      onMaxPenalties: settings.onMaxPenalties.toUpperCase() as "AUTO_SUBMIT" | "WARN_ONLY" | "LOCK_EXAM",
-      trackFocusEvents: settings.trackFocusEvents,
-      monitorExternalIps: settings.monitorExternalIps,
-      differentIpPolicy: settings.differentIpPolicy.toUpperCase() as "OFF" | "WARN_ONLY" | "BLOCK",
-      allowAiCodeEvaluation: settings.allowAiCodeEvaluation,
-      requireScreenCapture: settings.requireScreenCapture,
-      screenCaptureIntervalMinutes: settings.screenCaptureIntervalMinutes,
-      publicToken: generatePublicToken(),
-      createdById: auth.session.userId,
-      questions: {
-        create: questions.map((q, index) => ({
-          externalId: q.id,
-          type: q.type === "ide" ? ("CODE_IDE" as const) : (q.type.toUpperCase() as "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "CODE"),
-          statement: q.statement,
-          points: q.points,
-          order: index,
-          options: "options" in q ? q.options : undefined,
-          correctAnswer: "correctAnswer" in q ? q.correctAnswer : undefined,
-          correctAnswers: "correctAnswers" in q ? q.correctAnswers : undefined,
-          language: q.type === "ide" ? ideConfigs.get(q.id)!.language : "language" in q ? q.language : undefined,
-          ideConfig: q.type === "ide" ? (ideConfigs.get(q.id) as unknown as Prisma.InputJsonValue) : undefined,
-          expectedSolution: "expectedSolution" in q ? q.expectedSolution : undefined,
-          rubric: "rubric" in q ? q.rubric : undefined,
-          enableAiEvaluation: "enableAiEvaluation" in q ? q.enableAiEvaluation : false,
-        })),
-      },
-    },
-    include: { questions: true },
-  });
-
-  return NextResponse.json({ exam }, { status: 201 });
+    });
+    return NextResponse.json({ exam }, { status: 201 });
+  } catch (error) {
+    return contentErrorResponse(error);
+  }
 }

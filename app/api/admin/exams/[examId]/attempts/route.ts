@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { computeTotalScore } from "@/lib/grading/totals";
 import { computePredominantIp, isDifferentFromPredominant } from "@/lib/ip-utils";
-import { finalizeAttempt } from "@/lib/attempt-finalize";
+import { finalizeOverdueAttempts } from "@/lib/attempt-finalize";
 import { isPenalized } from "@/lib/penalties";
 
 export async function GET(request: NextRequest, { params }: { params: { examId: string } }) {
@@ -17,15 +17,7 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
     return NextResponse.json({ error: "Examen no encontrado." }, { status: 404 });
   }
 
-  // Lazy expiration: any IN_PROGRESS attempt past its deadline gets finalized here.
-  const overdue = await prisma.examAttempt.findMany({
-    where: { examId: exam.id, status: "IN_PROGRESS", expiresAt: { lte: new Date() } },
-    select: { id: true },
-  });
-
-  for (const attempt of overdue) {
-    await finalizeAttempt(attempt.id, "EXPIRED");
-  }
+  await finalizeOverdueAttempts(exam.id);
 
   const attempts = await prisma.examAttempt.findMany({
     where: { examId: exam.id },

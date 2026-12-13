@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import { parseArticle } from "@/lib/blog/parse-article";
+import { contentErrorResponse } from "@/lib/content/errors";
+import { createArticle } from "@/lib/content/articles";
 
 /** Articles, like Subjects/Exams, are a TEACHER-only surface — an ASSISTANT never authors blog content. */
 export async function GET(request: NextRequest) {
@@ -55,29 +55,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Datos inválidos.", issues: parsedBody.error.issues }, { status: 400 });
   }
 
-  const parsed = parseArticle(parsedBody.data.markdownSource);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: "El Markdown del artículo no es válido.", issues: parsed.errors }, { status: 400 });
-  }
-
   try {
-    const article = await prisma.article.create({
-      data: {
-        slug: parsedBody.data.slug,
-        title: parsed.article.frontmatter.title,
-        excerpt: parsed.article.frontmatter.excerpt,
-        tags: parsed.article.frontmatter.tags,
-        markdownSource: parsedBody.data.markdownSource,
-        readingTimeMinutes: parsed.article.readingTimeMinutes,
-        authorId: auth.session.userId,
-      },
-    });
-
+    const article = await createArticle(auth.session.userId, parsedBody.data.markdownSource, parsedBody.data.slug);
     return NextResponse.json({ article }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: `Ya existe un artículo con el slug "${parsedBody.data.slug}".` }, { status: 409 });
-    }
-    throw error;
+    return contentErrorResponse(error);
   }
 }

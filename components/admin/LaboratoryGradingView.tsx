@@ -186,7 +186,7 @@ export function LaboratoryGradingView({
               </details>
             )}
 
-            {question.evaluator === "ai" && (
+            {(question.evaluator === "ai" || aiEvaluations.length > 0) && (
               <div className="mb-3">
                 <LaboratoryAiSuggestion
                   labId={labId}
@@ -196,6 +196,8 @@ export function LaboratoryGradingView({
                   aiEvaluations={aiEvaluations}
                   onEvaluated={(ev) => handleAiEvaluated(question.id, ev)}
                   onUseScore={(score) => setScores((prev) => ({ ...prev, [question.id]: String(score) }))}
+                  onUseFeedback={(feedback) => setFeedbacks((prev) => ({ ...prev, [question.id]: feedback }))}
+                  canEvaluate={question.evaluator === "ai"}
                 />
               </div>
             )}

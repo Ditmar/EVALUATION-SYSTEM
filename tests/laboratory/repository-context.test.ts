@@ -31,6 +31,19 @@ describe("formatDiffForPrompt", () => {
     expect(text).toContain("@@ -1,3 +1,3 @@");
   });
 
+  it("leaves out the student's account, branch, PR and commits when anonymous", () => {
+    const diff: RepositoryDiff = {
+      baseSha: "base123",
+      headSha: "head456",
+      files: [{ filename: "src/OrderService.ts", status: "modified", additions: 23, deletions: 41, changes: 64, patch: "@@ -1,3 +1,3 @@" }],
+    };
+
+    const text = formatDiffForPrompt(diff, repo, { anonymous: true });
+    for (const secret of ["student", "refactor/solid", "#4", "head456"]) expect(text).not.toContain(secret);
+    expect(text).toContain("src/OrderService.ts");
+    expect(text).toContain("@@ -1,3 +1,3 @@");
+  });
+
   it("excludes noise paths like node_modules and lockfiles", () => {
     const diff: RepositoryDiff = {
       baseSha: "a",

@@ -4,43 +4,14 @@ import { prisma } from "@/lib/db";
 import { requireLaboratoryAccess } from "@/lib/auth/require-admin";
 import { parseLaboratory } from "@/lib/laboratory/parse-laboratory";
 import { evaluateWithAi } from "@/lib/laboratory/evaluation/ai";
-import { formatDiffForPrompt } from "@/lib/laboratory/evaluation/repository-context";
-import { getLatestGithubAttempt } from "@/lib/laboratory/github-attempts";
-import { getCompareDiff, parseRepositoryUrl } from "@/lib/github/github-service";
-import type { AnswersMap, GitHubPullRequestQuestion, LaboratoryDefinition } from "@/lib/laboratory/types";
+import { buildGithubAnswerText } from "@/lib/laboratory/evaluation/github-answer";
+import type { AnswersMap } from "@/lib/laboratory/types";
 import { buildIdeAnswerTextForAi } from "@/lib/code-runner/ai-context";
 import { pickIdeConfig } from "@/lib/code-runner/ide-config";
 import { summarizeRuns } from "@/lib/code-runner/run-service";
 import { isIdeAnswerValue } from "@/lib/code-runner/types";
 
 const BodySchema = z.object({ questionId: z.string().min(1) });
-
-/** Builds the "student answer" text for a `github-pr` question: a formatted diff, not plain prose — see `repository-context.ts`. */
-async function buildGithubAnswerText(laboratory: LaboratoryDefinition, question: GitHubPullRequestQuestion, submissionId: string): Promise<string> {
-  const attempt = await getLatestGithubAttempt(submissionId, question.id);
-  if (!attempt) {
-    throw new Error("No hay una entrega de GitHub para esta pregunta todavía.");
-  }
-
-  const repository = laboratory.repositories.find((r) => r.id === question.source);
-  const baseRef = repository ? parseRepositoryUrl(repository.url) : null;
-  if (!repository || !baseRef) {
-    throw new Error("El repositorio base de esta pregunta ya no está disponible.");
-  }
-
-  const diff = await getCompareDiff(baseRef.owner, baseRef.repo, attempt.baseCommitSha, attempt.headRepositoryOwner, attempt.submittedCommitSha);
-
-  return formatDiffForPrompt(diff, {
-    baseOwner: baseRef.owner,
-    baseRepo: baseRef.repo,
-    baseBranch: repository.branch,
-    headOwner: attempt.headRepositoryOwner,
-    headRepo: attempt.headRepositoryName,
-    headBranch: attempt.headBranch,
-    pullRequestNumber: attempt.pullRequestNumber,
-    commitsCount: attempt.commitsCount,
-  });
-}
 
 export async function POST(request: NextRequest, { params }: { params: { labId: string; submissionId: string } }) {
   const auth = await requireLaboratoryAccess(request, params.labId);
