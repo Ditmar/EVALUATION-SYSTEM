@@ -10,6 +10,8 @@ artículos en su propia cuenta. Se gestiona en **Panel → Conectar IA**
 1. Define `APP_URL` con la dirección pública de la app, por ejemplo
    `https://examenes.ejemplo.edu`. Se lee al arrancar, no al compilar. Si no
    coincide con la dirección real, la conexión falla; el panel lo avisa.
+   En Railway puede faltar: se usa `RAILWAY_PUBLIC_DOMAIN`, que la plataforma
+   define sola. Ponla igual si quieres fijar un dominio propio.
 2. Aplica la migración `add_mcp_connectors` (`npm run prisma:deploy`; el
    contenedor lo hace solo).
 3. Claude y ChatGPT se conectan desde sus servidores: necesitan `https` y poder

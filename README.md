@@ -95,7 +95,8 @@ Cada docente puede conectar Claude, ChatGPT u otra IA compatible con MCP desde
 diapositivas y artículos en su cuenta. La IA crea borradores; publicar requiere
 un permiso aparte. Con otro permiso puede revisar las entregas, sin nombre, CI ni
 correo, y sugerir puntajes que el docente acepta o corrige. En producción hay que
-definir `APP_URL` con la dirección pública (`https`). Detalles en
+definir `APP_URL` con la dirección pública (`https`); en Railway, si falta, se usa
+el dominio del servicio. Detalles en
 [`docs/specs/mcp-connector.md`](docs/specs/mcp-connector.md).
 
 ## Comandos útiles
